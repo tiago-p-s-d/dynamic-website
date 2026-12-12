@@ -1,0 +1,40 @@
+<div class="backdrop" (click)="closed.emit()"></div>
+<div class="dialog" role="dialog" aria-label="Exportar código">
+  <header>
+    <div>
+      <strong>Exportar código</strong>
+      <span class="muted mono">{{ page().url }}</span>
+    </div>
+    <button type="button" class="close" title="Fechar (Esc)" (click)="closed.emit()">×</button>
+  </header>
+
+  @if (unsaved()) {
+    <p class="warn">Há alterações não salvas. O código abaixo reflete a última versão salva.</p>
+  }
+
+  <nav class="tabs">
+    @for (f of files(); track f.path) {
+      <button type="button" [class.active]="f.path === activePath()" (click)="activePath.set(f.path)">
+        {{ f.path }}
+      </button>
+    }
+    <span class="spacer"></span>
+    <button type="button" [disabled]="!active()" (click)="copy()">{{ copied() ? 'Copiado!' : 'Copiar' }}</button>
+    <button type="button" [disabled]="!active()" (click)="download()">Baixar arquivo</button>
+  </nav>
+
+  <div class="code">
+    @if (loading()) {
+      <p class="muted">Gerando…</p>
+    } @else if (error(); as err) {
+      <p class="error">{{ err }}</p>
+    } @else if (active(); as file) {
+      <pre><code>{{ file.content }}</code></pre>
+    }
+  </div>
+
+  <footer>
+    <a class="btn" [href]="siteZip" download>Baixar site inteiro (.zip)</a>
+    <a class="btn primary" [href]="pageZip()" download>Baixar página (.zip)</a>
+  </footer>
+</div>

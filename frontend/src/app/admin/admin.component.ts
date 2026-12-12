@@ -8,6 +8,7 @@ import { PageService } from '../core/page.service';
 import { BlockListComponent } from '../shared/block-list.component';
 import { ConfigFormComponent } from './config-form/config-form.component';
 import { AdminToolbarComponent } from './toolbar/admin-toolbar.component';
+import { ExportDialogComponent } from './export-dialog/export-dialog.component';
 
 type Config = Record<string, unknown>;
 
@@ -19,7 +20,7 @@ export const DEVICES = [
 
 @Component({
   selector: 'app-admin',
-  imports: [BlockListComponent, ConfigFormComponent, AdminToolbarComponent],
+  imports: [BlockListComponent, ConfigFormComponent, AdminToolbarComponent, ExportDialogComponent],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.css',
 })
@@ -42,6 +43,8 @@ export class AdminComponent {
   protected readonly devices = DEVICES;
   protected device = signal<(typeof DEVICES)[number]>(DEVICES[0]);
   protected zoom = signal(0.75);
+
+  protected exportOpen = signal(false);
 
   protected busy = signal(false);
   protected error = signal<string | null>(null);
@@ -212,6 +215,7 @@ export class AdminComponent {
   /** Figma-like shortcuts: Esc deselects, Delete removes, Ctrl/Cmd+S saves, Ctrl/Cmd +/- zooms. */
   @HostListener('document:keydown', ['$event'])
   protected onKey(e: KeyboardEvent) {
+    if (this.exportOpen()) return; // the dialog handles its own keys
     const typing = (e.target as HTMLElement).closest('input, textarea, select');
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key === 's') {

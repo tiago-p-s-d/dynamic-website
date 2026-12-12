@@ -26,6 +26,7 @@
         <button type="button" class="tb" title="Aumentar zoom (Ctrl +)" (click)="setZoom(0.1)">+</button>
       </span>
       <a class="tb" [href]="p.url" target="_blank" rel="noopener" title="Abrir página publicada">▶</a>
+      <button type="button" class="tb" title="Exportar HTML/CSS/JS" (click)="exportOpen.set(true)">&lt;/&gt; Exportar</button>
       <button type="button" class="tb primary" [disabled]="!dirty() || busy()" (click)="save()" title="Salvar (Ctrl S)">
         Salvar
       </button>
@@ -150,6 +151,10 @@
     }
   </aside>
 </div>
+
+@if (exportOpen() && page(); as p) {
+  <app-export-dialog [page]="p" [unsaved]="dirty()" (closed)="exportOpen.set(false)" />
+}
 
 @if (error(); as err) {
   <div class="toast" role="alert">
