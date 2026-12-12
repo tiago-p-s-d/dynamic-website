@@ -1,0 +1,28 @@
+@switch (state().status) {
+  @case ('loading') {
+    <p class="status">Carregando…</p>
+  }
+  @case ('not-found') {
+    <div class="status">
+      <h1>404</h1>
+      <p>Nenhuma página cadastrada para esta rota.</p>
+    </div>
+  }
+  @case ('error') {
+    <div class="status">
+      <h1>Erro</h1>
+      <p>Não foi possível carregar a página. A API está rodando?</p>
+    </div>
+  }
+  @case ('ok') {
+    <main class="page">
+      @for (block of rootComponents(); track block.id) {
+        @if (registry[block.component]; as cmp) {
+          <ng-container *ngComponentOutlet="cmp; inputs: { config: block.config }" />
+        } @else {
+          <div class="unknown">Componente desconhecido: "{{ block.component }}"</div>
+        }
+      }
+    </main>
+  }
+}
