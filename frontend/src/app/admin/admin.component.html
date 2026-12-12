@@ -1,0 +1,120 @@
+<div class="admin">
+  <!-- Coluna 1: páginas -->
+  <aside class="pages">
+    <h1 class="brand">Page Builder</h1>
+
+    <h2>Páginas</h2>
+    <ul class="page-list">
+      @for (p of pages(); track p.id) {
+        <li>
+          <button type="button" [class.active]="page()?.id === p.id" (click)="openPage(p.id)">
+            <span class="title">{{ p.title }}</span>
+            <span class="url">{{ p.url }}</span>
+          </button>
+        </li>
+      } @empty {
+        <li class="empty">Nenhuma página ainda.</li>
+      }
+    </ul>
+
+    <form class="new-page" (submit)="createPage($event)">
+      <h2>Nova página</h2>
+      <input placeholder="Rota, ex.: /sobre" [value]="newUrl()" (input)="newUrl.set(value($event))" />
+      <input placeholder="Título" [value]="newTitle()" (input)="newTitle.set(value($event))" />
+      <button type="submit" class="primary" [disabled]="busy() || !newUrl().trim() || !newTitle().trim()">
+        Criar página
+      </button>
+    </form>
+  </aside>
+
+  @if (page(); as p) {
+    <!-- Coluna 2: componentes + configurações -->
+    <section class="editor">
+      <header class="editor-head">
+        <div>
+          <h2>{{ p.title }}</h2>
+          <a [href]="p.url" target="_blank" rel="noopener">{{ p.url }} ↗</a>
+        </div>
+        <button type="button" class="danger ghost" (click)="deletePage()">Excluir página</button>
+      </header>
+
+      <div class="add-block">
+        <select (change)="newType.set(value($event))">
+          @for (t of componentTypes(); track t.id) {
+            <option [value]="t.name" [selected]="t.name === newType()">{{ typeLabel(t.name) }}</option>
+          }
+        </select>
+        <button type="button" class="primary" [disabled]="busy()" (click)="addBlock()">+ Adicionar</button>
+      </div>
+
+      <ol class="block-list">
+        @for (b of blocks(); track b.id; let first = $first; let last = $last) {
+          <li [class.active]="b.id === selectedId()">
+            <button type="button" class="block-name" (click)="select(b.id)">
+              <span class="type">{{ typeLabel(b.component) }}</span>
+              <span class="summary">{{ summary(b) }}</span>
+            </button>
+            <span class="actions">
+              <button type="button" title="Subir" [disabled]="first || busy()" (click)="move(b, -1)">↑</button>
+              <button type="button" title="Descer" [disabled]="last || busy()" (click)="move(b, 1)">↓</button>
+              <button type="button" title="Remover" class="danger" [disabled]="busy()" (click)="removeBlock(b)">✕</button>
+            </span>
+          </li>
+        } @empty {
+          <li class="empty">Esta página ainda não tem componentes.</li>
+        }
+      </ol>
+
+      @if (selected(); as block) {
+        <div class="config">
+          <h3>Configurações · {{ typeLabel(block.component) }}</h3>
+          <app-config-form
+            [blockKey]="block.id"
+            [fields]="schemas[block.component]?.fields"
+            [value]="draft() ?? block.config"
+            (valueChange)="draft.set($event)"
+          />
+          <div class="config-actions">
+            <button type="button" class="ghost" [disabled]="!dirty() || busy()" (click)="discard()">Descartar</button>
+            <button type="button" class="primary" [disabled]="!dirty() || busy()" (click)="save()">
+              {{ dirty() ? 'Salvar' : 'Salvo' }}
+            </button>
+          </div>
+        </div>
+      } @else if (blocks().length) {
+        <p class="hint">Selecione um componente na lista ou no preview para editar.</p>
+      }
+    </section>
+
+    <!-- Coluna 3: preview em tempo real -->
+    <section class="preview">
+      <div class="preview-bar">
+        Preview <span>{{ p.url }}</span>
+        @if (dirty()) {
+          <em>· alterações não salvas</em>
+        }
+      </div>
+      <div class="preview-canvas">
+        <main class="page">
+          <app-block-list
+            [blocks]="previewBlocks()"
+            [editable]="true"
+            [selectedId]="selectedId()"
+            (selectBlock)="select($event)"
+          />
+        </main>
+      </div>
+    </section>
+  } @else {
+    <section class="placeholder">
+      <p>Escolha uma página à esquerda ou crie uma nova.</p>
+    </section>
+  }
+
+  @if (error(); as err) {
+    <div class="toast" role="alert">
+      {{ err }}
+      <button type="button" (click)="error.set(null)">×</button>
+    </div>
+  }
+</div>

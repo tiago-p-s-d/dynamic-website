@@ -16,13 +16,7 @@
   }
   @case ('ok') {
     <main class="page">
-      @for (block of rootComponents(); track block.id) {
-        @if (registry[block.component]; as cmp) {
-          <ng-container *ngComponentOutlet="cmp; inputs: { config: block.config }" />
-        } @else {
-          <div class="unknown">Componente desconhecido: "{{ block.component }}"</div>
-        }
-      }
+      <app-block-list [blocks]="rootComponents()" />
     </main>
   }
 }

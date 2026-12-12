@@ -1,0 +1,68 @@
+@if (fields(); as fields) {
+  <div class="form">
+    @for (f of fields; track f.key) {
+      <label class="field" [class.wide]="f.type === 'textarea'">
+        <span class="label">{{ f.label }}</span>
+
+        @switch (f.type) {
+          @case ('textarea') {
+            <textarea rows="4" [value]="asString(f.key)" (input)="set(f.key, target($event))"></textarea>
+          }
+          @case ('select') {
+            <select (change)="set(f.key, target($event))">
+              <option value="" [selected]="asString(f.key) === ''">Padrão</option>
+              @for (o of f.options ?? []; track o.value) {
+                <option [value]="o.value" [selected]="asString(f.key) === o.value">{{ o.label }}</option>
+              }
+            </select>
+          }
+          @case ('number') {
+            <input
+              type="number"
+              [min]="f.min ?? null"
+              [max]="f.max ?? null"
+              [step]="f.step ?? 1"
+              [value]="asString(f.key)"
+              (input)="setNumber(f.key, target($event))"
+            />
+          }
+          @case ('color') {
+            <span class="color-row">
+              <input type="color" [value]="asColor(f.key)" (input)="set(f.key, target($event))" />
+              <input
+                type="text"
+                placeholder="padrão"
+                [value]="asString(f.key)"
+                (input)="set(f.key, target($event))"
+              />
+              <button type="button" title="Limpar" (click)="set(f.key, '')">×</button>
+            </span>
+          }
+          @default {
+            <input type="text" [value]="asString(f.key)" (input)="set(f.key, target($event))" />
+          }
+        }
+
+        @if (f.hint) {
+          <small>{{ f.hint }}</small>
+        }
+      </label>
+    }
+  </div>
+} @else {
+  <label class="field wide">
+    <span class="label">Config (JSON)</span>
+    <textarea
+      class="json"
+      rows="12"
+      spellcheck="false"
+      [value]="jsonText()"
+      (input)="setJson(target($event))"
+    ></textarea>
+    @if (jsonError(); as err) {
+      <small class="error">{{ err }}</small>
+    } @else {
+      <small>Este tipo ainda não tem editor visual; edite o JSON diretamente.</small>
+    }
+  </label>
+}

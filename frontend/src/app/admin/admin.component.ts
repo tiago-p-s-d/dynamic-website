@@ -1,0 +1,221 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, inject, signal } from '@angular/core';
+import { Title } from '@angular/platform-browser';
+import { Observable, forkJoin } from 'rxjs';
+import { BLOCK_SCHEMAS } from '../blocks/schemas';
+import { ComponentType, Page, PageComponentNode, PageWithComponents } from '../core/models';
+import { PageService } from '../core/page.service';
+import { BlockListComponent } from '../shared/block-list.component';
+import { ConfigFormComponent } from './config-form/config-form.component';
+
+type Config = Record<string, unknown>;
+
+@Component({
+  selector: 'app-admin',
+  imports: [BlockListComponent, ConfigFormComponent],
+  templateUrl: './admin.component.html',
+  styleUrl: './admin.component.css',
+})
+export class AdminComponent {
+  private api = inject(PageService);
+
+  protected readonly schemas = BLOCK_SCHEMAS;
+
+  protected pages = signal<Page[]>([]);
+  protected componentTypes = signal<ComponentType[]>([]);
+  protected page = signal<PageWithComponents | null>(null);
+  protected selectedId = signal<number | null>(null);
+  /** Unsaved edits of the selected block; drives the live preview. */
+  protected draft = signal<Config | null>(null);
+
+  protected newUrl = signal('');
+  protected newTitle = signal('');
+  protected newType = signal('text');
+
+  protected busy = signal(false);
+  protected error = signal<string | null>(null);
+
+  protected blocks = computed(() =>
+    (this.page()?.components ?? [])
+      .filter((c) => c.parent_id === null)
+      .sort((a, b) => a.order_index - b.order_index || a.id - b.id),
+  );
+
+  protected selected = computed(() => this.blocks().find((b) => b.id === this.selectedId()) ?? null);
+
+  protected dirty = computed(() => {
+    const block = this.selected();
+    const draft = this.draft();
+    return !!block && !!draft && JSON.stringify(block.config) !== JSON.stringify(draft);
+  });
+
+  protected previewBlocks = computed(() => {
+    const id = this.selectedId();
+    const draft = this.draft();
+    return this.blocks().map((b) => (b.id === id && draft ? { ...b, config: draft } : b));
+  });
+
+  constructor() {
+    inject(Title).setTitle('Admin · Page Builder');
+    this.loadPages();
+    this.api.listComponentTypes().subscribe({
+      next: (types) => this.componentTypes.set(types),
+      error: (e) => this.fail(e),
+    });
+  }
+
+  // ---------- pages ----------
+
+  private loadPages() {
+    this.api.listPages().subscribe({
+      next: (pages) => this.pages.set(pages),
+      error: (e) => this.fail(e),
+    });
+  }
+
+  protected openPage(id: number) {
+    if (!this.confirmDiscard()) return;
+    this.api.getPage(id).subscribe({
+      next: (page) => {
+        this.page.set(page);
+        this.select(null, true);
+      },
+      error: (e) => this.fail(e),
+    });
+  }
+
+  protected createPage(event: Event) {
+    event.preventDefault();
+    const url = this.newUrl().trim();
+    const title = this.newTitle().trim();
+    if (!url || !title) return;
+
+    this.run(this.api.createPage({ url, title }), (page) => {
+      this.newUrl.set('');
+      this.newTitle.set('');
+      this.loadPages();
+      this.openPage(page.id);
+    });
+  }
+
+  protected deletePage() {
+    const page = this.page();
+    if (!page || !confirm(`Excluir a página "${page.title}" (${page.url}) e todos os seus componentes?`)) return;
+    this.run(this.api.deletePage(page.id), () => {
+      this.page.set(null);
+      this.select(null, true);
+      this.loadPages();
+    });
+  }
+
+  // ---------- blocks ----------
+
+  protected select(id: number | null, force = false) {
+    if (id === this.selectedId()) return;
+    if (!force && !this.confirmDiscard()) return;
+    this.selectedId.set(id);
+    const block = this.blocks().find((b) => b.id === id);
+    this.draft.set(block ? structuredClone(block.config) : null);
+  }
+
+  protected addBlock() {
+    const page = this.page();
+    const type = this.newType();
+    if (!page || !this.confirmDiscard()) return;
+
+    const config = structuredClone(this.schemas[type]?.defaults ?? {});
+    this.run(this.api.addComponent({ page_id: page.id, component: type, config }), (node) => {
+      this.patchComponents((list) => [...list, node]);
+      this.select(node.id, true);
+    });
+  }
+
+  protected save() {
+    const block = this.selected();
+    const draft = this.draft();
+    if (!block || !draft) return;
+    this.run(this.api.updateComponent(block.id, { config: draft }), (node) => {
+      this.patchComponents((list) => list.map((c) => (c.id === node.id ? node : c)));
+      this.draft.set(structuredClone(node.config));
+    });
+  }
+
+  protected discard() {
+    const block = this.selected();
+    this.draft.set(block ? structuredClone(block.config) : null);
+  }
+
+  protected removeBlock(block: PageComponentNode) {
+    if (!confirm(`Remover este componente "${block.component}"?`)) return;
+    this.run(this.api.deleteComponent(block.id), () => {
+      if (this.selectedId() === block.id) this.select(null, true);
+      this.patchComponents((list) => list.filter((c) => c.id !== block.id && c.parent_id !== block.id));
+    });
+  }
+
+  /** Moves a block up/down and renumbers order_index of its siblings (0..n-1). */
+  protected move(block: PageComponentNode, delta: -1 | 1) {
+    const list = [...this.blocks()];
+    const from = list.findIndex((b) => b.id === block.id);
+    const to = from + delta;
+    if (to < 0 || to >= list.length) return;
+    [list[from], list[to]] = [list[to], list[from]];
+
+    const changed = list
+      .map((b, index) => ({ b, index }))
+      .filter(({ b, index }) => b.order_index !== index);
+    if (!changed.length) return;
+
+    this.run(
+      forkJoin(changed.map(({ b, index }) => this.api.updateComponent(b.id, { order_index: index }))),
+      (nodes) => {
+        const byId = new Map(nodes.map((n) => [n.id, n.order_index]));
+        this.patchComponents((all) =>
+          all.map((c) => (byId.has(c.id) ? { ...c, order_index: byId.get(c.id)! } : c)),
+        );
+      },
+    );
+  }
+
+  protected summary(block: PageComponentNode): string {
+    const text = block.config['text'];
+    if (typeof text === 'string' && text.trim()) return text.trim().slice(0, 60);
+    return `#${block.id}`;
+  }
+
+  protected typeLabel(name: string): string {
+    return this.schemas[name]?.label ?? name;
+  }
+
+  // ---------- helpers ----------
+
+  private patchComponents(fn: (list: PageComponentNode[]) => PageComponentNode[]) {
+    this.page.update((p) => (p ? { ...p, components: fn(p.components) } : p));
+  }
+
+  private confirmDiscard(): boolean {
+    return !this.dirty() || confirm('Há alterações não salvas neste componente. Descartar?');
+  }
+
+  private run<T>(obs: Observable<T>, onSuccess: (value: T) => void) {
+    this.busy.set(true);
+    this.error.set(null);
+    obs.subscribe({
+      next: (value) => {
+        this.busy.set(false);
+        onSuccess(value);
+      },
+      error: (e) => this.fail(e),
+    });
+  }
+
+  private fail(e: unknown) {
+    this.busy.set(false);
+    const err = e as HttpErrorResponse;
+    this.error.set(err?.error?.error ?? err?.message ?? 'Erro inesperado');
+  }
+
+  protected value(event: Event) {
+    return (event.target as HTMLInputElement).value;
+  }
+}
