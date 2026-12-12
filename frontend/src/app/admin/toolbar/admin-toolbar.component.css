@@ -1,0 +1,27 @@
+:host {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: 48px;
+  padding: 0 0.5rem;
+  background: #2c2c2c;
+  color: #fff;
+  font-size: 12px;
+  flex: none;
+}
+
+.left, .right { display: flex; align-items: center; gap: 0.25rem; }
+.right { justify-content: flex-end; }
+.center { display: flex; align-items: center; gap: 0.5rem; color: #e5e5e5; }
+
+.logo { font-size: 18px; padding: 0 0.75rem; color: #a259ff; }
+
+nav { display: flex; gap: 2px; }
+nav a {
+  color: #c4c4c4;
+  text-decoration: none;
+  padding: 0.4rem 0.7rem;
+  border-radius: 5px;
+}
+nav a:hover { background: #3d3d3d; color: #fff; }
+nav a.active { background: #0d99ff; color: #fff; }
