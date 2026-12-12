@@ -1,13 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NgComponentOutlet } from '@angular/common';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 import { catchError, map, of, startWith, switchMap, tap } from 'rxjs';
-import { BLOCK_REGISTRY } from '../blocks/registry';
 import { PageWithComponents } from '../core/models';
 import { PageService } from '../core/page.service';
+import { BlockListComponent } from '../shared/block-list.component';
 
 type ViewState =
   | { status: 'loading' }
@@ -17,7 +16,7 @@ type ViewState =
 
 @Component({
   selector: 'app-page-renderer',
-  imports: [NgComponentOutlet],
+  imports: [BlockListComponent],
   templateUrl: './page-renderer.component.html',
   styleUrl: './page-renderer.component.css',
 })
@@ -25,8 +24,6 @@ export class PageRendererComponent {
   private route = inject(ActivatedRoute);
   private pages = inject(PageService);
   private title = inject(Title);
-
-  protected readonly registry = BLOCK_REGISTRY;
 
   // A rota '**' reaproveita o componente entre navegações, então reagimos a cada mudança de URL.
   protected state = toSignal(
