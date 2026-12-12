@@ -1,0 +1,184 @@
+:host {
+  display: block;
+  height: 100vh;
+  background: #f3f4f6;
+  color: #111827;
+  font-size: 0.875rem;
+}
+
+.admin {
+  display: grid;
+  grid-template-columns: 240px 380px 1fr;
+  height: 100%;
+}
+
+h1, h2, h3 { margin: 0; }
+
+button, input, select { font: inherit; }
+
+button {
+  cursor: pointer;
+  border: 1px solid #d1d5db;
+  background: #fff;
+  border-radius: 6px;
+  padding: 0.4rem 0.7rem;
+  color: inherit;
+}
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+button.danger { color: #b91c1c; }
+button.ghost { background: transparent; }
+
+input, select {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+  min-width: 0;
+}
+
+.empty, .hint { color: #6b7280; }
+
+/* ---------- pages column ---------- */
+.pages {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow-y: auto;
+}
+.brand { font-size: 1rem; color: #fff; }
+.pages h2 {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #9ca3af;
+}
+.page-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.page-list button {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+}
+.page-list button:hover { background: #1f2937; }
+.page-list button.active { background: #2563eb; color: #fff; }
+.page-list .url { font-size: 0.75rem; opacity: 0.7; font-family: ui-monospace, monospace; }
+
+.new-page {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  border-top: 1px solid #374151;
+  padding-top: 0.75rem;
+}
+
+/* ---------- editor column ---------- */
+.editor {
+  background: #fff;
+  border-right: 1px solid #e5e7eb;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  overflow-y: auto;
+}
+.editor-head { display: flex; justify-content: space-between; align-items: start; gap: 0.5rem; }
+.editor-head h2 { font-size: 1.1rem; }
+.editor-head a { font-family: ui-monospace, monospace; font-size: 0.75rem; color: #2563eb; }
+
+.add-block { display: flex; gap: 0.5rem; }
+.add-block select { flex: 1; }
+
+.block-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.block-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  padding: 0.25rem;
+}
+.block-list li.active { border-color: #2563eb; background: #eff6ff; }
+.block-list li.empty { border: 0; }
+.block-name {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+.block-name .type {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #2563eb;
+  flex: none;
+}
+.block-name .summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #374151; }
+.actions { display: flex; gap: 2px; flex: none; }
+.actions button { padding: 0.2rem 0.45rem; }
+
+.config { border-top: 1px solid #e5e7eb; padding-top: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.config h3 { font-size: 0.9rem; }
+.config-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+
+/* ---------- preview column ---------- */
+.preview { display: flex; flex-direction: column; min-width: 0; padding: 1rem; gap: 0.5rem; }
+.preview-bar { font-size: 0.75rem; color: #6b7280; }
+.preview-bar span { font-family: ui-monospace, monospace; }
+.preview-bar em { color: #b45309; }
+.preview-canvas {
+  flex: 1;
+  overflow: auto;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+}
+/* mesmo layout do PageRendererComponent */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 2rem 1rem;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.placeholder {
+  grid-column: 2 / -1;
+  display: grid;
+  place-items: center;
+  color: #6b7280;
+}
+
+.toast {
+  position: fixed;
+  bottom: 1rem;
+  right: 1rem;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.1);
+}
+.toast button { border: 0; background: transparent; padding: 0 0.25rem; color: inherit; }
+
+@media (max-width: 1000px) {
+  :host { height: auto; }
+  .admin { grid-template-columns: 1fr; height: auto; }
+  .preview-canvas { min-height: 400px; }
+}

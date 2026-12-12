@@ -11,12 +11,20 @@ export class PageService {
     return this.http.get<PageWithComponents>(`${API_URL}/pages`, { params: { url } });
   }
 
+  getPage(id: number) {
+    return this.http.get<PageWithComponents>(`${API_URL}/pages/${id}`);
+  }
+
   listPages() {
     return this.http.get<Page[]>(`${API_URL}/pages`);
   }
 
   createPage(page: Pick<Page, 'url' | 'title'>) {
     return this.http.post<Page>(`${API_URL}/pages`, page);
+  }
+
+  deletePage(id: number) {
+    return this.http.delete<void>(`${API_URL}/pages/${id}`);
   }
 
   listComponentTypes() {
