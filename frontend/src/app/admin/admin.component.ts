@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Observable, forkJoin } from 'rxjs';
 import { BLOCK_SCHEMAS } from '../blocks/schemas';
@@ -7,12 +7,19 @@ import { ComponentType, Page, PageComponentNode, PageWithComponents } from '../c
 import { PageService } from '../core/page.service';
 import { BlockListComponent } from '../shared/block-list.component';
 import { ConfigFormComponent } from './config-form/config-form.component';
+import { AdminToolbarComponent } from './toolbar/admin-toolbar.component';
 
 type Config = Record<string, unknown>;
 
+export const DEVICES = [
+  { id: 'desktop', label: 'Desktop', width: 1280 },
+  { id: 'tablet', label: 'Tablet', width: 768 },
+  { id: 'mobile', label: 'Mobile', width: 375 },
+] as const;
+
 @Component({
   selector: 'app-admin',
-  imports: [BlockListComponent, ConfigFormComponent],
+  imports: [BlockListComponent, ConfigFormComponent, AdminToolbarComponent],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.css',
 })
@@ -31,6 +38,10 @@ export class AdminComponent {
   protected newUrl = signal('');
   protected newTitle = signal('');
   protected newType = signal('text');
+
+  protected readonly devices = DEVICES;
+  protected device = signal<(typeof DEVICES)[number]>(DEVICES[0]);
+  protected zoom = signal(0.75);
 
   protected busy = signal(false);
   protected error = signal<string | null>(null);
@@ -185,6 +196,39 @@ export class AdminComponent {
 
   protected typeLabel(name: string): string {
     return this.schemas[name]?.label ?? name;
+  }
+
+  // ---------- canvas ----------
+
+  protected setZoom(delta: number) {
+    this.zoom.update((z) => Math.min(2, Math.max(0.25, Math.round((z + delta) * 100) / 100)));
+  }
+
+  protected selectDevice(id: string) {
+    const d = this.devices.find((x) => x.id === id);
+    if (d) this.device.set(d);
+  }
+
+  /** Figma-like shortcuts: Esc deselects, Delete removes, Ctrl/Cmd+S saves, Ctrl/Cmd +/- zooms. */
+  @HostListener('document:keydown', ['$event'])
+  protected onKey(e: KeyboardEvent) {
+    const typing = (e.target as HTMLElement).closest('input, textarea, select');
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key === 's') {
+      e.preventDefault();
+      if (this.dirty()) this.save();
+    } else if (mod && (e.key === '=' || e.key === '+')) {
+      e.preventDefault();
+      this.setZoom(0.1);
+    } else if (mod && e.key === '-') {
+      e.preventDefault();
+      this.setZoom(-0.1);
+    } else if (!typing && e.key === 'Escape') {
+      this.select(null);
+    } else if (!typing && (e.key === 'Delete' || e.key === 'Backspace') && this.selected()) {
+      e.preventDefault();
+      this.removeBlock(this.selected()!);
+    }
   }
 
   // ---------- helpers ----------

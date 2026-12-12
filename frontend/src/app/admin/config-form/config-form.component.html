@@ -1,7 +1,7 @@
 @if (fields(); as fields) {
   <div class="form">
     @for (f of fields; track f.key) {
-      <label class="field" [class.wide]="f.type === 'textarea'">
+      <label class="field" [class.wide]="f.type === 'textarea' || f.type === 'color'">
         <span class="label">{{ f.label }}</span>
 
         @switch (f.type) {
