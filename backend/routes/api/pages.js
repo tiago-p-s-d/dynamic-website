@@ -2,6 +2,8 @@ const express = require('express');
 const createError = require('http-errors');
 const db = require('../../src/database/connection');
 const { asyncHandler, normalizeUrl, parseConfig, parseId } = require('./utils');
+const { generatePage } = require('../../src/export/generator');
+const { sendZip, slugify } = require('../../src/export/zip');
 
 const router = express.Router();
 
@@ -49,6 +51,26 @@ router.get('/:id', asyncHandler(async (req, res) => {
   res.json(page);
 }));
 
+async function loadPageOr404(idParam) {
+  const id = parseId(idParam);
+  const page = await db('pages').where({ id }).first();
+  if (!page) throw createError(404, 'Page not found');
+  page.components = await loadPageComponents(page.id);
+  return page;
+}
+
+// GET /api/pages/:id/export → { files: [{ path, content }] } (index.html, styles.css, script.js)
+router.get('/:id/export', asyncHandler(async (req, res) => {
+  const page = await loadPageOr404(req.params.id);
+  res.json({ page: { id: page.id, url: page.url, title: page.title }, files: generatePage(page) });
+}));
+
+// GET /api/pages/:id/export.zip → download
+router.get('/:id/export.zip', asyncHandler(async (req, res) => {
+  const page = await loadPageOr404(req.params.id);
+  await sendZip(res, `${slugify(page.url)}.zip`, generatePage(page));
+}));
+
 // POST /api/pages { url, title }
 router.post('/', asyncHandler(async (req, res) => {
   const url = normalizeUrl(req.body.url);
@@ -90,3 +112,4 @@ router.delete('/:id', asyncHandler(async (req, res) => {
 }));
 
 module.exports = router;
+module.exports.loadPageComponents = loadPageComponents;
