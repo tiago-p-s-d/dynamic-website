@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { API_URL } from './api.config';
-import { ComponentType, Page, PageComponentNode, PageWithComponents } from './models';
+import { ComponentType, ExportedFile, Page, PageComponentNode, PageWithComponents } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class PageService {
@@ -25,6 +25,18 @@ export class PageService {
 
   deletePage(id: number) {
     return this.http.delete<void>(`${API_URL}/pages/${id}`);
+  }
+
+  exportPage(id: number) {
+    return this.http.get<{ files: ExportedFile[] }>(`${API_URL}/pages/${id}/export`);
+  }
+
+  pageZipUrl(id: number) {
+    return `${API_URL}/pages/${id}/export.zip`;
+  }
+
+  siteZipUrl() {
+    return `${API_URL}/export/site.zip`;
   }
 
   listComponentTypes() {

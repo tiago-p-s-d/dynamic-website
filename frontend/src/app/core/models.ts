@@ -25,3 +25,8 @@ export interface ComponentType {
   name: string;
   description: string | null;
 }
+
+export interface ExportedFile {
+  path: string;
+  content: string;
+}
