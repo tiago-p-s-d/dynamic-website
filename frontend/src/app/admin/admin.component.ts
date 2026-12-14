@@ -3,6 +3,7 @@ import { Component, HostListener, computed, inject, signal } from '@angular/core
 import { Title } from '@angular/platform-browser';
 import { Observable, forkJoin } from 'rxjs';
 import { BLOCK_SCHEMAS } from '../blocks/schemas';
+import { buildLiveHtml } from '../core/live-html.utils';
 import { ComponentType, Page, PageComponentNode, PageWithComponents } from '../core/models';
 import { PageService } from '../core/page.service';
 import { BlockListComponent } from '../shared/block-list.component';
@@ -50,6 +51,11 @@ export class AdminComponent {
 
   protected exportOpen = signal(false);
   protected typesOpen = signal(false);
+  protected liveHtmlOpen = signal(true);
+  protected copiedHtml = signal(false);
+
+  protected draggedId = signal<number | null>(null);
+  protected dropTargetId = signal<number | 'root' | null>(null);
 
   protected busy = signal(false);
   protected error = signal<string | null>(null);
@@ -108,6 +114,8 @@ export class AdminComponent {
       .filter((c) => c.parent_id === null)
       .sort((a, b) => a.order_index - b.order_index || a.id - b.id),
   );
+
+  protected liveHtml = computed(() => buildLiveHtml(this.previewAllBlocks()));
 
   constructor() {
     inject(Title).setTitle('Admin · Page Builder');
@@ -297,11 +305,113 @@ export class AdminComponent {
   }
 
   protected schemaFor(name: string): { label?: string; fields?: import('../blocks/schemas').FieldSchema[]; defaults?: Record<string, unknown> } | null {
-    return this.schemas[name] ?? this.componentTypes().find((t) => t.name === name)?.schema ?? null;
+    return this.componentTypes().find((t) => t.name === name)?.schema ?? this.schemas[name] ?? null;
   }
 
   protected typeLabel(name: string): string {
     return this.schemaFor(name)?.label ?? name;
+  }
+
+  // ---------- drag & drop ----------
+
+  protected onDragStart(id: number, event: DragEvent) {
+    this.draggedId.set(id);
+    event.dataTransfer?.setData('text/plain', String(id));
+  }
+
+  protected onDragOver(target: number | 'root', event: DragEvent) {
+    if (this.draggedId() === null || this.draggedId() === target) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.dropTargetId.set(target);
+  }
+
+  protected onDropOnBlock(target: PageComponentNode, event: DragEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    const draggedId = this.draggedId();
+    this.onDragEnd();
+    if (draggedId === null || draggedId === target.id) return;
+
+    const dragged = this.allBlocks().find((b) => b.id === draggedId);
+    if (!dragged) return;
+
+    // Prevent dropping a container into its own descendant
+    if (this.isDescendant(draggedId, target.id)) return;
+
+    if (target.component === 'container') {
+      const siblingCount = this.allBlocks().filter((c) => c.parent_id === target.id).length;
+      this.run(this.api.updateComponent(dragged.id, { parent_id: target.id, order_index: siblingCount }), (node) => {
+        this.patchComponents((list) =>
+          list.map((c) => (c.id === node.id ? { ...c, parent_id: node.parent_id, order_index: node.order_index } : c)),
+        );
+      });
+      return;
+    }
+
+    // Reorder / move next to target inside target.parent_id
+    const targetParent = target.parent_id;
+    const siblings = this.allBlocks()
+      .filter((c) => c.parent_id === targetParent && c.id !== dragged.id)
+      .sort((a, b) => a.order_index - b.order_index || a.id - b.id);
+    const targetIdx = siblings.findIndex((s) => s.id === target.id);
+    siblings.splice(targetIdx < 0 ? siblings.length : targetIdx, 0, { ...dragged, parent_id: targetParent });
+
+    const updates = siblings
+      .map((b, index) => ({ b, index }))
+      .filter(({ b, index }) => b.id === dragged.id || b.order_index !== index);
+
+    this.run(
+      forkJoin(
+        updates.map(({ b, index }) =>
+          this.api.updateComponent(b.id, b.id === dragged.id ? { parent_id: targetParent, order_index: index } : { order_index: index }),
+        ),
+      ),
+      (nodes) => {
+        const byId = new Map(nodes.map((n) => [n.id, n]));
+        this.patchComponents((all) =>
+          all.map((c) => {
+            const u = byId.get(c.id);
+            return u ? { ...c, parent_id: u.parent_id, order_index: u.order_index } : c;
+          }),
+        );
+      },
+    );
+  }
+
+  protected onDropOnRoot(event: DragEvent) {
+    event.preventDefault();
+    const draggedId = this.draggedId();
+    this.onDragEnd();
+    if (draggedId === null) return;
+    const dragged = this.allBlocks().find((b) => b.id === draggedId);
+    if (!dragged || dragged.parent_id === null) return;
+    const rootCount = this.allBlocks().filter((c) => c.parent_id === null).length;
+    this.run(this.api.updateComponent(dragged.id, { parent_id: null, order_index: rootCount }), (node) => {
+      this.patchComponents((list) =>
+        list.map((c) => (c.id === node.id ? { ...c, parent_id: null, order_index: node.order_index } : c)),
+      );
+    });
+  }
+
+  protected onDragEnd() {
+    this.draggedId.set(null);
+    this.dropTargetId.set(null);
+  }
+
+  private isDescendant(ancestorId: number, candidateId: number): boolean {
+    let cur = this.allBlocks().find((b) => b.id === candidateId);
+    while (cur && cur.parent_id !== null) {
+      if (cur.parent_id === ancestorId) return true;
+      cur = this.allBlocks().find((b) => b.id === cur!.parent_id);
+    }
+    return false;
+  }
+
+  protected async copyLiveHtml() {
+    await navigator.clipboard.writeText(this.liveHtml());
+    this.copiedHtml.set(true);
+    setTimeout(() => this.copiedHtml.set(false), 1500);
   }
 
   // ---------- canvas ----------

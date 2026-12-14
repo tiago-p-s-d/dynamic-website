@@ -27,6 +27,9 @@
       </span>
       <button type="button" class="tb" title="Criar/editar tipos de camada" (click)="typesOpen.set(true)">+ Tipo</button>
       <a class="tb" [href]="p.url" target="_blank" rel="noopener" title="Abrir página publicada">▶</a>
+      <button type="button" class="tb" title="Mostrar/ocultar HTML ao vivo" (click)="liveHtmlOpen.set(!liveHtmlOpen())">
+        {{ liveHtmlOpen() ? 'Ocultar HTML' : '&lt;/&gt; HTML ao vivo' }}
+      </button>
       <button type="button" class="tb" title="Exportar HTML/CSS/JS" (click)="exportOpen.set(true)">&lt;/&gt; Exportar</button>
       <button type="button" class="tb primary" [disabled]="!dirty() || busy()" (click)="save()" title="Salvar (Ctrl S)">
         Salvar
@@ -73,9 +76,21 @@
             <button type="button" title="Adicionar componente" [disabled]="busy()" (click)="addBlock()">+</button>
           </span>
         </header>
-        <ul class="rows">
+        <ul class="rows" (dragover)="onDragOver('root', $event)" (drop)="onDropOnRoot($event)">
           @for (row of layerRows(); track row.node.id) {
-            <li class="layer" [class.active]="row.node.id === selectedId()" [style.padding-left.px]="row.depth * 14">
+            <li
+              class="layer"
+              draggable="true"
+              [class.active]="row.node.id === selectedId()"
+              [class.dragging]="row.node.id === draggedId()"
+              [class.drop-over]="row.node.id === dropTargetId()"
+              [class.drop-container]="row.node.id === dropTargetId() && row.node.component === 'container'"
+              [style.padding-left.px]="row.depth * 14"
+              (dragstart)="onDragStart(row.node.id, $event)"
+              (dragover)="onDragOver(row.node.id, $event)"
+              (drop)="onDropOnBlock(row.node, $event)"
+              (dragend)="onDragEnd()"
+            >
               <button type="button" class="row" (click)="select(row.node.id)">
                 <span class="icon">{{ row.node.component === 'text' ? 'T' : row.node.component === 'container' ? '▭' : '◇' }}</span>
                 <span class="grow ellipsis">{{ summary(row.node) }}</span>
@@ -93,31 +108,53 @@
             <li class="muted pad">Sem camadas. Adicione um componente.</li>
           }
         </ul>
+        @if (draggedId() !== null) {
+          <div
+            class="root-dropzone"
+            [class.active]="dropTargetId() === 'root'"
+            (dragover)="onDragOver('root', $event)"
+            (drop)="onDropOnRoot($event)"
+          >
+            Solte aqui para mover para a raiz
+          </div>
+        }
       </section>
     }
   </aside>
 
-  <!-- Canvas -->
-  <main class="canvas" (click)="select(null)">
-    @if (page(); as p) {
-      <div class="frame-wrap" [style.zoom]="zoom()">
-        <div class="frame-label">{{ p.title }} — {{ device().label }} {{ device().width }}</div>
-        <div class="frame" [style.width.px]="device().width" (click)="$event.stopPropagation()">
-          <main class="page">
-            <app-block-list
-              [blocks]="previewBlocks()"
-              [allBlocks]="previewAllBlocks()"
-              [editable]="true"
-              [selectedId]="selectedId()"
-              (selectBlock)="select($event)"
-            />
-          </main>
+  <!-- Canvas + HTML ao vivo -->
+  <div class="center-col">
+    <main class="canvas" (click)="select(null)">
+      @if (page(); as p) {
+        <div class="frame-wrap" [style.zoom]="zoom()">
+          <div class="frame-label">{{ p.title }} — {{ device().label }} {{ device().width }}</div>
+          <div class="frame" [style.width.px]="device().width" (click)="$event.stopPropagation()">
+            <main class="page">
+              <app-block-list
+                [blocks]="previewBlocks()"
+                [allBlocks]="previewAllBlocks()"
+                [editable]="true"
+                [selectedId]="selectedId()"
+                (selectBlock)="select($event)"
+              />
+            </main>
+          </div>
         </div>
-      </div>
-    } @else {
-      <p class="canvas-empty">Escolha uma página à esquerda ou crie uma nova.</p>
+      } @else {
+        <p class="canvas-empty">Escolha uma página à esquerda ou crie uma nova.</p>
+      }
+    </main>
+
+    @if (liveHtmlOpen() && page()) {
+      <section class="live-html">
+        <header>
+          <span>HTML ao vivo</span>
+          <button type="button" (click)="copyLiveHtml()">{{ copiedHtml() ? 'Copiado!' : 'Copiar HTML' }}</button>
+        </header>
+        <pre><code>{{ liveHtml() }}</code></pre>
+      </section>
     }
-  </main>
+  </div>
 
   <!-- Painel direito: propriedades -->
   <aside class="panel right">
