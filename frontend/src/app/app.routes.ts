@@ -7,5 +7,9 @@ export const routes: Routes = [
     path: 'admin',
     loadComponent: () => import('./admin/admin.component').then((m) => m.AdminComponent),
   },
+  {
+    path: 'admin/backend',
+    loadComponent: () => import('./admin/backend/admin-backend.component').then((m) => m.AdminBackendComponent),
+  },
   { path: '**', component: PageRendererComponent },
 ];

@@ -164,9 +164,17 @@ input:focus, select:focus { outline: none; border-color: var(--accent); backgrou
 .props-actions .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .props-actions .danger { color: #e03e1a; }
 
-.page-props { display: grid; grid-template-columns: auto 1fr; gap: 0.35rem 0.75rem; margin: 0; }
-.page-props dt { color: #8c8c8c; }
-.page-props dd { margin: 0; }
+.page-form { display: flex; flex-direction: column; gap: 0.6rem; }
+.page-form label { display: flex; flex-direction: column; gap: 0.2rem; }
+.page-form label span { color: #8c8c8c; font-size: 11px; }
+.page-form input {
+  border: 1px solid #d9d9d9;
+  border-radius: 4px;
+  padding: 0.35rem 0.5rem;
+  background: #fff;
+}
+.page-meta { font-size: 11px; }
+.props-actions.inline { padding: 0.4rem 0 0; border-top: 0; margin-top: 0; }
 
 .toast {
   position: fixed;
