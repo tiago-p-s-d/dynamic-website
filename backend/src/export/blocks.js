@@ -50,6 +50,105 @@ const exporters = {
       }),
     };
   },
+
+  button(block, cls) {
+    const c = block.config || {};
+    const label = escapeHtml(c.label || 'Botão');
+    const href = c.href ? escapeHtml(c.href) : '';
+    const target = c.target === '_blank' ? ' target="_blank" rel="noopener noreferrer"' : '';
+    const btnHtml = href
+      ? `<a class="${cls}-btn" href="${href}"${target}>${label}</a>`
+      : `<button type="button" class="${cls}-btn">${label}</button>`;
+    const py = px(c.paddingY) || '10px';
+    const pxVal = px(c.paddingX) || '20px';
+
+    const wrapCss = cssRule(`.${cls}`, { 'text-align': str(c.align) });
+    const btnCss = cssRule(`.${cls}-btn`, {
+      display: 'inline-block',
+      border: '0',
+      cursor: 'pointer',
+      'text-decoration': 'none',
+      'font-family': 'inherit',
+      'line-height': '1.2',
+      color: str(c.color) || '#ffffff',
+      'background-color': str(c.backgroundColor) || '#2563eb',
+      'font-size': px(c.fontSize) || '16px',
+      'font-weight': str(c.fontWeight) || '600',
+      'border-radius': px(c.borderRadius) || '6px',
+      padding: `${py} ${pxVal}`,
+      margin: px(c.margin),
+    });
+
+    return {
+      html: `<div class="${cls}">${btnHtml}</div>`,
+      css: [wrapCss, btnCss].filter(Boolean).join('\n\n'),
+    };
+  },
+
+  image(block, cls) {
+    const c = block.config || {};
+    const src = c.src ? escapeHtml(c.src) : '';
+    const alt = escapeHtml(c.alt ?? '');
+    const wrapCss = cssRule(`.${cls}`, { 'text-align': str(c.align) });
+    const imgCss = cssRule(`.${cls}-img`, {
+      'max-width': '100%',
+      display: 'inline-block',
+      width: px(c.width),
+      height: px(c.height),
+      'object-fit': str(c.objectFit),
+      'border-radius': px(c.borderRadius),
+      margin: px(c.margin),
+    });
+    return {
+      html: src ? `<div class="${cls}"><img class="${cls}-img" src="${src}" alt="${alt}" /></div>` : `<div class="${cls}"></div>`,
+      css: [wrapCss, imgCss].filter(Boolean).join('\n\n'),
+    };
+  },
+
+  container(block, cls, childrenHtml = '') {
+    const c = block.config || {};
+    const bw = px(c.borderWidth);
+    const bc = str(c.borderColor);
+    return {
+      html: `<div class="${cls}">\n${childrenHtml}\n</div>`,
+      css: cssRule(`.${cls}`, {
+        display: 'flex',
+        'flex-direction': str(c.direction) || 'column',
+        gap: px(c.gap) || '12px',
+        'justify-content': str(c.justifyContent),
+        'align-items': str(c.alignItems),
+        'flex-wrap': str(c.flexWrap),
+        'background-color': str(c.backgroundColor),
+        border: bw || bc ? `${bw || '1px'} solid ${bc || '#d1d5db'}` : null,
+        'border-radius': px(c.borderRadius),
+        padding: px(c.padding) || '16px',
+        margin: px(c.margin),
+        'max-width': px(c.maxWidth),
+      }),
+    };
+  },
+
+  html(block, cls) {
+    const c = block.config || {};
+    const boxCss = cssRule(`.${cls}`, {
+      'background-color': str(c.backgroundColor),
+      padding: px(c.padding),
+      margin: px(c.margin),
+    });
+    const customCss = typeof c.css === 'string' && c.css.trim() ? c.css.trim() : '';
+    return {
+      html: `<div class="${cls}">${c.html ?? ''}</div>`,
+      css: [boxCss, customCss].filter(Boolean).join('\n\n'),
+    };
+  },
 };
 
-module.exports = { exporters, escapeHtml };
+function exportDynamic(block, cls) {
+  const cfg = block.config || {};
+  const html = String(block.template || '').replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, key) =>
+    escapeHtml(cfg[key] ?? ''),
+  );
+  return { html: `<div class="${cls}">${html}</div>`, css: '' };
+}
+
+module.exports = { exporters, exportDynamic, escapeHtml };

@@ -1,19 +1,24 @@
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
+import { ContainerComponent } from '../blocks/container/container.component';
+import { DynamicBlockComponent } from '../blocks/dynamic/dynamic-block.component';
 import { BLOCK_REGISTRY } from '../blocks/registry';
 import { PageComponentNode } from '../core/models';
 
-/** Renders a list of blocks through the registry. In `editable` mode blocks can be clicked/selected. */
+/**
+ * Renders a list of blocks (and nested children inside `container` blocks).
+ * In `editable` mode blocks can be clicked/selected without bubbling to parents.
+ */
 @Component({
   selector: 'app-block-list',
-  imports: [NgComponentOutlet, NgTemplateOutlet],
+  imports: [NgComponentOutlet, NgTemplateOutlet, ContainerComponent, DynamicBlockComponent],
   template: `
     @for (block of blocks(); track block.id) {
       @if (editable()) {
         <div
           class="editable"
           [class.selected]="block.id === selectedId()"
-          (click)="selectBlock.emit(block.id)"
+          (click)="$event.stopPropagation(); selectBlock.emit(block.id)"
         >
           <ng-container *ngTemplateOutlet="render; context: { $implicit: block }" />
         </div>
@@ -23,8 +28,20 @@ import { PageComponentNode } from '../core/models';
     }
 
     <ng-template #render let-block>
-      @if (registry[block.component]; as cmp) {
+      @if (block.component === 'container') {
+        <app-container-block [config]="block.config">
+          <app-block-list
+            [blocks]="childrenOf(block.id)"
+            [allBlocks]="effectiveAll()"
+            [editable]="editable()"
+            [selectedId]="selectedId()"
+            (selectBlock)="selectBlock.emit($event)"
+          />
+        </app-container-block>
+      } @else if (registry[block.component]; as cmp) {
         <ng-container *ngComponentOutlet="cmp; inputs: { config: block.config }" />
+      } @else if (block.template) {
+        <app-dynamic-block [template]="block.template" [config]="block.config" />
       } @else {
         <div class="unknown">Componente sem renderizador: "{{ block.component }}"</div>
       }
@@ -51,9 +68,17 @@ import { PageComponentNode } from '../core/models';
 })
 export class BlockListComponent {
   blocks = input.required<PageComponentNode[]>();
+  allBlocks = input<PageComponentNode[] | null>(null);
   editable = input(false);
   selectedId = input<number | null>(null);
   selectBlock = output<number>();
 
   protected readonly registry = BLOCK_REGISTRY;
+  protected effectiveAll = computed(() => this.allBlocks() ?? this.blocks());
+
+  protected childrenOf(parentId: number): PageComponentNode[] {
+    return this.effectiveAll()
+      .filter((c) => c.parent_id === parentId)
+      .sort((a, b) => a.order_index - b.order_index || a.id - b.id);
+  }
 }

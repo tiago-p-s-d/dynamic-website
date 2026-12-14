@@ -6,9 +6,10 @@ import { BLOCK_SCHEMAS } from '../blocks/schemas';
 import { ComponentType, Page, PageComponentNode, PageWithComponents } from '../core/models';
 import { PageService } from '../core/page.service';
 import { BlockListComponent } from '../shared/block-list.component';
+import { ComponentTypeDialogComponent } from './component-type-dialog/component-type-dialog.component';
 import { ConfigFormComponent } from './config-form/config-form.component';
-import { AdminToolbarComponent } from './toolbar/admin-toolbar.component';
 import { ExportDialogComponent } from './export-dialog/export-dialog.component';
+import { AdminToolbarComponent } from './toolbar/admin-toolbar.component';
 
 type Config = Record<string, unknown>;
 
@@ -20,7 +21,7 @@ export const DEVICES = [
 
 @Component({
   selector: 'app-admin',
-  imports: [BlockListComponent, ConfigFormComponent, AdminToolbarComponent, ExportDialogComponent],
+  imports: [BlockListComponent, ConfigFormComponent, AdminToolbarComponent, ExportDialogComponent, ComponentTypeDialogComponent],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.css',
 })
@@ -48,17 +49,37 @@ export class AdminComponent {
   protected zoom = signal(0.75);
 
   protected exportOpen = signal(false);
+  protected typesOpen = signal(false);
 
   protected busy = signal(false);
   protected error = signal<string | null>(null);
 
+  protected allBlocks = computed(() => this.page()?.components ?? []);
+
   protected blocks = computed(() =>
-    (this.page()?.components ?? [])
+    this.allBlocks()
       .filter((c) => c.parent_id === null)
       .sort((a, b) => a.order_index - b.order_index || a.id - b.id),
   );
 
-  protected selected = computed(() => this.blocks().find((b) => b.id === this.selectedId()) ?? null);
+  /** Flattened tree for the Layers panel so nested children appear indented under containers. */
+  protected layerRows = computed(() => {
+    const all = this.allBlocks();
+    const out: { node: PageComponentNode; depth: number; siblingCount: number; index: number }[] = [];
+    const walk = (parentId: number | null, depth: number) => {
+      const siblings = all
+        .filter((c) => c.parent_id === parentId)
+        .sort((a, b) => a.order_index - b.order_index || a.id - b.id);
+      siblings.forEach((node, index) => {
+        out.push({ node, depth, siblingCount: siblings.length, index });
+        walk(node.id, depth + 1);
+      });
+    };
+    walk(null, 0);
+    return out;
+  });
+
+  protected selected = computed(() => this.allBlocks().find((b) => b.id === this.selectedId()) ?? null);
 
   protected dirty = computed(() => {
     const block = this.selected();
@@ -72,15 +93,29 @@ export class AdminComponent {
     return this.editTitle().trim() !== p.title || this.editUrl().trim() !== p.url;
   });
 
-  protected previewBlocks = computed(() => {
+  protected previewAllBlocks = computed(() => {
     const id = this.selectedId();
     const draft = this.draft();
-    return this.blocks().map((b) => (b.id === id && draft ? { ...b, config: draft } : b));
+    const typesByName = new Map(this.componentTypes().map((t) => [t.name, t]));
+    return this.allBlocks().map((b) => {
+      const withTpl = b.template ? b : { ...b, template: typesByName.get(b.component)?.template ?? null };
+      return withTpl.id === id && draft ? { ...withTpl, config: draft } : withTpl;
+    });
   });
+
+  protected previewBlocks = computed(() =>
+    this.previewAllBlocks()
+      .filter((c) => c.parent_id === null)
+      .sort((a, b) => a.order_index - b.order_index || a.id - b.id),
+  );
 
   constructor() {
     inject(Title).setTitle('Admin · Page Builder');
     this.loadPages();
+    this.loadComponentTypes();
+  }
+
+  protected loadComponentTypes() {
     this.api.listComponentTypes().subscribe({
       next: (types) => this.componentTypes.set(types),
       error: (e) => this.fail(e),
@@ -154,7 +189,7 @@ export class AdminComponent {
     if (id === this.selectedId()) return;
     if (!force && !this.confirmDiscard()) return;
     this.selectedId.set(id);
-    const block = this.blocks().find((b) => b.id === id);
+    const block = this.allBlocks().find((b) => b.id === id);
     this.draft.set(block ? structuredClone(block.config) : null);
   }
 
@@ -163,9 +198,13 @@ export class AdminComponent {
     const type = this.newType();
     if (!page || !this.confirmDiscard()) return;
 
-    const config = structuredClone(this.schemas[type]?.defaults ?? {});
-    this.run(this.api.addComponent({ page_id: page.id, component: type, config }), (node) => {
-      this.patchComponents((list) => [...list, node]);
+    const selected = this.selected();
+    const parentId = selected?.component === 'container' ? selected.id : selected?.parent_id ?? null;
+    const schema = this.schemaFor(type);
+    const config = structuredClone(schema?.defaults ?? {});
+    this.run(this.api.addComponent({ page_id: page.id, component: type, parent_id: parentId, config }), (node) => {
+      const tpl = this.componentTypes().find((t) => t.name === type)?.template ?? null;
+      this.patchComponents((list) => [...list, { ...node, template: tpl }]);
       this.select(node.id, true);
     });
   }
@@ -195,7 +234,9 @@ export class AdminComponent {
 
   /** Moves a block up/down and renumbers order_index of its siblings (0..n-1). */
   protected move(block: PageComponentNode, delta: -1 | 1) {
-    const list = [...this.blocks()];
+    const list = this.allBlocks()
+      .filter((c) => c.parent_id === block.parent_id)
+      .sort((a, b) => a.order_index - b.order_index || a.id - b.id);
     const from = list.findIndex((b) => b.id === block.id);
     const to = from + delta;
     if (to < 0 || to >= list.length) return;
@@ -218,13 +259,17 @@ export class AdminComponent {
   }
 
   protected summary(block: PageComponentNode): string {
-    const text = block.config['text'];
+    const text = block.config['text'] ?? block.config['label'] ?? block.config['html'];
     if (typeof text === 'string' && text.trim()) return text.trim().slice(0, 60);
     return `#${block.id}`;
   }
 
+  protected schemaFor(name: string): { label?: string; fields?: import('../blocks/schemas').FieldSchema[]; defaults?: Record<string, unknown> } | null {
+    return this.schemas[name] ?? this.componentTypes().find((t) => t.name === name)?.schema ?? null;
+  }
+
   protected typeLabel(name: string): string {
-    return this.schemas[name]?.label ?? name;
+    return this.schemaFor(name)?.label ?? name;
   }
 
   // ---------- canvas ----------

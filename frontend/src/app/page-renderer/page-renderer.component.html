@@ -16,7 +16,7 @@
   }
   @case ('ok') {
     <main class="page">
-      <app-block-list [blocks]="rootComponents()" />
+      <app-block-list [blocks]="rootComponents()" [allBlocks]="allComponents()" />
     </main>
   }
 }

@@ -1,4 +1,4 @@
-const { exporters, escapeHtml } = require('./blocks');
+const { exporters, exportDynamic, escapeHtml } = require('./blocks');
 
 const BASE_CSS = `*, *::before, *::after { box-sizing: border-box; }
 
@@ -27,10 +27,22 @@ function renderTree(nodes, parentId, depth, cssOut) {
     .sort((a, b) => a.order_index - b.order_index || a.id - b.id)
     .map((node) => {
       const exporter = exporters[node.component];
-      if (!exporter) return `${indent}<!-- componente "${escapeHtml(node.component)}" ainda não tem exportador -->`;
-      const { html, css } = exporter(node, `b-${node.id}`);
-      if (css) cssOut.push(css);
-      return indent + html;
+      if (node.component === 'container') {
+        const childrenHtml = renderTree(nodes, node.id, depth + 1, cssOut);
+        const { html, css } = exporter(node, `b-${node.id}`, childrenHtml);
+        if (css) cssOut.push(css);
+        return indent + html.replace(/\n<\/div>$/, `\n${indent}</div>`);
+      }
+      if (exporter) {
+        const { html, css } = exporter(node, `b-${node.id}`);
+        if (css) cssOut.push(css);
+        return indent + html;
+      }
+      if (node.template) {
+        const { html } = exportDynamic(node, `b-${node.id}`);
+        return indent + html;
+      }
+      return `${indent}<!-- componente "${escapeHtml(node.component)}" ainda não tem exportador -->`;
     })
     .join('\n');
 }

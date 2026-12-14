@@ -17,6 +17,7 @@ async function loadPageComponents(pageId) {
       'pc.parent_id',
       'pc.component_id',
       'c.name as component',
+      'c.template as template',
       'pc.order_index',
       'pc.config'
     )

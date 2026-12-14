@@ -47,6 +47,18 @@ export class PageService {
     return this.http.get<ComponentType[]>(`${API_URL}/components`);
   }
 
+  createComponentType(body: { name: string; description?: string | null; template: string; schema?: ComponentType['schema'] }) {
+    return this.http.post<ComponentType>(`${API_URL}/components`, body);
+  }
+
+  updateComponentType(id: number, body: { description?: string | null; template?: string; schema?: ComponentType['schema'] }) {
+    return this.http.put<ComponentType>(`${API_URL}/components/${id}`, body);
+  }
+
+  deleteComponentType(id: number) {
+    return this.http.delete<void>(`${API_URL}/components/${id}`);
+  }
+
   addComponent(body: { page_id: number; component: string; parent_id?: number | null; config?: object }) {
     return this.http.post<PageComponentNode>(`${API_URL}/page-components`, body);
   }

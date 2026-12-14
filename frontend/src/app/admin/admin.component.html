@@ -25,6 +25,7 @@
         </button>
         <button type="button" class="tb" title="Aumentar zoom (Ctrl +)" (click)="setZoom(0.1)">+</button>
       </span>
+      <button type="button" class="tb" title="Criar/editar tipos de camada" (click)="typesOpen.set(true)">+ Tipo</button>
       <a class="tb" [href]="p.url" target="_blank" rel="noopener" title="Abrir página publicada">▶</a>
       <button type="button" class="tb" title="Exportar HTML/CSS/JS" (click)="exportOpen.set(true)">&lt;/&gt; Exportar</button>
       <button type="button" class="tb primary" [disabled]="!dirty() || busy()" (click)="save()" title="Salvar (Ctrl S)">
@@ -73,16 +74,16 @@
           </span>
         </header>
         <ul class="rows">
-          @for (b of blocks(); track b.id; let first = $first; let last = $last) {
-            <li class="layer" [class.active]="b.id === selectedId()">
-              <button type="button" class="row" (click)="select(b.id)">
-                <span class="icon">{{ b.component === 'text' ? 'T' : '◇' }}</span>
-                <span class="grow ellipsis">{{ summary(b) }}</span>
+          @for (row of layerRows(); track row.node.id) {
+            <li class="layer" [class.active]="row.node.id === selectedId()" [style.padding-left.px]="row.depth * 14">
+              <button type="button" class="row" (click)="select(row.node.id)">
+                <span class="icon">{{ row.node.component === 'text' ? 'T' : row.node.component === 'container' ? '▭' : '◇' }}</span>
+                <span class="grow ellipsis">{{ summary(row.node) }}</span>
               </button>
               <span class="layer-actions">
-                <button type="button" title="Subir" [disabled]="first || busy()" (click)="move(b, -1)">↑</button>
-                <button type="button" title="Descer" [disabled]="last || busy()" (click)="move(b, 1)">↓</button>
-                <button type="button" title="Remover (Delete)" [disabled]="busy()" (click)="removeBlock(b)">✕</button>
+                <button type="button" title="Subir" [disabled]="row.index === 0 || busy()" (click)="move(row.node, -1)">↑</button>
+                <button type="button" title="Descer" [disabled]="row.index === row.siblingCount - 1 || busy()" (click)="move(row.node, 1)">↓</button>
+                <button type="button" title="Remover (Delete)" [disabled]="busy()" (click)="removeBlock(row.node)">✕</button>
               </span>
             </li>
           } @empty {
@@ -102,6 +103,7 @@
           <main class="page">
             <app-block-list
               [blocks]="previewBlocks()"
+              [allBlocks]="previewAllBlocks()"
               [editable]="true"
               [selectedId]="selectedId()"
               (selectBlock)="select($event)"
@@ -124,7 +126,7 @@
       <div class="pad">
         <app-config-form
           [blockKey]="block.id"
-          [fields]="schemas[block.component]?.fields"
+          [fields]="schemaFor(block.component)?.fields"
           [value]="draft() ?? block.config"
           (valueChange)="draft.set($event)"
         />
@@ -163,6 +165,14 @@
 
 @if (exportOpen() && page(); as p) {
   <app-export-dialog [page]="p" [unsaved]="dirty()" (closed)="exportOpen.set(false)" />
+}
+
+@if (typesOpen()) {
+  <app-component-type-dialog
+    [types]="componentTypes()"
+    (changed)="loadComponentTypes()"
+    (closed)="typesOpen.set(false)"
+  />
 }
 
 @if (error(); as err) {
