@@ -12,6 +12,8 @@ export interface ButtonConfig {
   borderRadius?: number | string;
   paddingX?: number | string;
   paddingY?: number | string;
+  width?: number | string;
+  height?: number | string;
   margin?: number | string;
   align?: 'left' | 'center' | 'right';
 }
@@ -60,6 +62,8 @@ export class ButtonComponent {
       'font-weight': str(c.fontWeight) ?? '600',
       'border-radius': px(c.borderRadius) ?? '6px',
       padding: `${py} ${pxVal}`,
+      width: px(c.width),
+      height: px(c.height),
       margin: px(c.margin),
     };
   });

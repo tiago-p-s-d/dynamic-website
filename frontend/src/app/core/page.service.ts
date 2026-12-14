@@ -23,7 +23,7 @@ export class PageService {
     return this.http.post<Page>(`${API_URL}/pages`, page);
   }
 
-  updatePage(id: number, page: Partial<Pick<Page, 'url' | 'title'>>) {
+  updatePage(id: number, page: Partial<Pick<Page, 'url' | 'title' | 'custom_css' | 'custom_js'>>) {
     return this.http.put<Page>(`${API_URL}/pages/${id}`, page);
   }
 

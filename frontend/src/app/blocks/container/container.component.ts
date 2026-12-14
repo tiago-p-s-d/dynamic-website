@@ -13,6 +13,8 @@ export interface ContainerConfig {
   borderRadius?: number | string;
   padding?: number | string;
   margin?: number | string;
+  width?: number | string;
+  height?: number | string;
   maxWidth?: number | string;
 }
 
@@ -50,6 +52,8 @@ export class ContainerComponent {
       'border-radius': px(c.borderRadius),
       padding: px(c.padding) ?? '16px',
       margin: px(c.margin),
+      width: px(c.width),
+      height: px(c.height),
       'max-width': px(c.maxWidth),
     };
   });

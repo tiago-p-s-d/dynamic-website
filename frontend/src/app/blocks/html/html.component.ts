@@ -6,6 +6,8 @@ export interface HtmlConfig {
   html?: string;
   css?: string;
   backgroundColor?: string;
+  width?: number | string;
+  height?: number | string;
   padding?: number | string;
   margin?: number | string;
 }
@@ -47,6 +49,8 @@ export class HtmlComponent {
     const c = this.config();
     return {
       'background-color': str(c.backgroundColor),
+      width: px(c.width),
+      height: px(c.height),
       padding: px(c.padding),
       margin: px(c.margin),
     };

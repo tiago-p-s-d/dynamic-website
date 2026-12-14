@@ -27,6 +27,9 @@
       </span>
       <button type="button" class="tb" title="Criar/editar tipos de camada" (click)="typesOpen.set(true)">+ Tipo</button>
       <a class="tb" [href]="p.url" target="_blank" rel="noopener" title="Abrir página publicada">▶</a>
+      <button type="button" class="tb" title="Mostrar/ocultar HTML ao vivo" (click)="liveHtmlOpen.set(!liveHtmlOpen())">
+        {{ liveHtmlOpen() ? 'Ocultar HTML' : '&lt;/&gt; HTML ao vivo' }}
+      </button>
       <button type="button" class="tb" title="Exportar HTML/CSS/JS" (click)="exportOpen.set(true)">&lt;/&gt; Exportar</button>
       <button type="button" class="tb primary" [disabled]="!dirty() || busy()" (click)="save()" title="Salvar (Ctrl S)">
         Salvar
@@ -73,14 +76,29 @@
             <button type="button" title="Adicionar componente" [disabled]="busy()" (click)="addBlock()">+</button>
           </span>
         </header>
-        <ul class="rows">
+        <ul class="rows" (dragover)="onDragOver('root', $event)" (drop)="onDropOnRoot($event)">
           @for (row of layerRows(); track row.node.id) {
-            <li class="layer" [class.active]="row.node.id === selectedId()" [style.padding-left.px]="row.depth * 14">
+            <li
+              class="layer"
+              draggable="true"
+              [class.active]="row.node.id === selectedId()"
+              [class.dragging]="row.node.id === draggedId()"
+              [class.drop-over]="row.node.id === dropTargetId()"
+              [class.drop-container]="row.node.id === dropTargetId() && row.node.component === 'container'"
+              [style.padding-left.px]="row.depth * 14"
+              (dragstart)="onDragStart(row.node.id, $event)"
+              (dragover)="onDragOver(row.node.id, $event)"
+              (drop)="onDropOnBlock(row.node, $event)"
+              (dragend)="onDragEnd()"
+            >
               <button type="button" class="row" (click)="select(row.node.id)">
                 <span class="icon">{{ row.node.component === 'text' ? 'T' : row.node.component === 'container' ? '▭' : '◇' }}</span>
                 <span class="grow ellipsis">{{ summary(row.node) }}</span>
               </button>
               <span class="layer-actions">
+                @if (row.node.component === 'container') {
+                  <button type="button" title="Adicionar componente selecionado dentro deste container" [disabled]="busy()" (click)="addBlock(row.node.id)">+</button>
+                }
                 <button type="button" title="Subir" [disabled]="row.index === 0 || busy()" (click)="move(row.node, -1)">↑</button>
                 <button type="button" title="Descer" [disabled]="row.index === row.siblingCount - 1 || busy()" (click)="move(row.node, 1)">↓</button>
                 <button type="button" title="Remover (Delete)" [disabled]="busy()" (click)="removeBlock(row.node)">✕</button>
@@ -90,31 +108,93 @@
             <li class="muted pad">Sem camadas. Adicione um componente.</li>
           }
         </ul>
+        @if (draggedId() !== null) {
+          <div
+            class="root-dropzone"
+            [class.active]="dropTargetId() === 'root'"
+            (dragover)="onDragOver('root', $event)"
+            (drop)="onDropOnRoot($event)"
+          >
+            Solte aqui para mover para a raiz
+          </div>
+        }
       </section>
     }
   </aside>
 
-  <!-- Canvas -->
-  <main class="canvas" (click)="select(null)">
-    @if (page(); as p) {
-      <div class="frame-wrap" [style.zoom]="zoom()">
-        <div class="frame-label">{{ p.title }} — {{ device().label }} {{ device().width }}</div>
-        <div class="frame" [style.width.px]="device().width" (click)="$event.stopPropagation()">
-          <main class="page">
-            <app-block-list
-              [blocks]="previewBlocks()"
-              [allBlocks]="previewAllBlocks()"
-              [editable]="true"
-              [selectedId]="selectedId()"
-              (selectBlock)="select($event)"
-            />
-          </main>
+  <!-- Canvas + HTML ao vivo -->
+  <div class="center-col">
+    <main class="canvas" (click)="select(null)">
+      @if (page(); as p) {
+        <div class="frame-wrap" [style.zoom]="zoom()">
+          <div class="frame-label">{{ p.title }} — {{ device().label }} {{ device().width }}</div>
+          <div class="frame" [style.width.px]="device().width" (click)="$event.stopPropagation()">
+            @if (previewCustomStyleTag(); as styleTag) {
+              <div style="display: none" [innerHTML]="styleTag"></div>
+            }
+            <main class="page">
+              <app-block-list
+                [blocks]="previewBlocks()"
+                [allBlocks]="previewAllBlocks()"
+                [editable]="true"
+                [selectedId]="selectedId()"
+                (selectBlock)="select($event)"
+                (contextBlock)="openContextMenu($event)"
+              />
+            </main>
+          </div>
         </div>
-      </div>
-    } @else {
-      <p class="canvas-empty">Escolha uma página à esquerda ou crie uma nova.</p>
+      } @else {
+        <p class="canvas-empty">Escolha uma página à esquerda ou crie uma nova.</p>
+      }
+    </main>
+
+    @if (liveHtmlOpen() && page()) {
+      <section class="live-html">
+        <header>
+          <div class="code-tabs">
+            <button type="button" [class.active]="codeTab() === 'html'" (click)="codeTab.set('html')">HTML</button>
+            <button type="button" [class.active]="codeTab() === 'css'" (click)="codeTab.set('css')">CSS</button>
+            <button type="button" [class.active]="codeTab() === 'js'" (click)="codeTab.set('js')">JS</button>
+          </div>
+          <div class="code-actions">
+            @if (codeTab() === 'html') {
+              <button type="button" (click)="copyLiveHtml()">{{ copiedHtml() ? 'Copiado!' : 'Copiar HTML' }}</button>
+              <button type="button" class="primary" [disabled]="busy()" (click)="applyHtmlDraft()">
+                {{ selected()?.component === 'html' ? 'Atualizar bloco HTML' : 'Salvar como bloco HTML' }}
+              </button>
+            } @else {
+              <button type="button" class="primary" [disabled]="!codeDirty() || busy()" (click)="savePageCode()">
+                {{ codeDirty() ? 'Salvar ' + codeTab().toUpperCase() : 'Salvo' }}
+              </button>
+            }
+          </div>
+        </header>
+
+        @switch (codeTab()) {
+          @case ('html') {
+            <textarea class="code-editor" [value]="htmlDraft()" (input)="htmlDraft.set(value($event))"></textarea>
+          }
+          @case ('css') {
+            <textarea
+              class="code-editor"
+              placeholder="/* CSS personalizado desta página (salvo no banco) */"
+              [value]="pageCss()"
+              (input)="pageCss.set(value($event))"
+            ></textarea>
+          }
+          @case ('js') {
+            <textarea
+              class="code-editor"
+              placeholder="// JavaScript personalizado desta página (salvo no banco)"
+              [value]="pageJs()"
+              (input)="pageJs.set(value($event))"
+            ></textarea>
+          }
+        }
+      </section>
     }
-  </main>
+  </div>
 
   <!-- Painel direito: propriedades -->
   <aside class="panel right">
@@ -124,6 +204,15 @@
         <span class="mono muted">#{{ block.id }}</span>
       </header>
       <div class="pad">
+        <label class="parent-field">
+          <span>Container pai</span>
+          <select [value]="block.parent_id ?? ''" [disabled]="busy()" (change)="moveToParent(block, value($event))">
+            <option value="">Raiz da página</option>
+            @for (c of availableParents(block); track c.id) {
+              <option [value]="c.id">Container #{{ c.id }}</option>
+            }
+          </select>
+        </label>
         <app-config-form
           [blockKey]="block.id"
           [fields]="schemaFor(block.component)?.fields"
@@ -173,6 +262,18 @@
     (changed)="loadComponentTypes()"
     (closed)="typesOpen.set(false)"
   />
+}
+
+@if (contextMenu(); as cm) {
+  @if (contextBlock(); as cb) {
+    <div class="ctx-menu" [style.left.px]="cm.x" [style.top.px]="cm.y" (click)="$event.stopPropagation()">
+      <button type="button" (click)="createChildFromContext(cb)">
+        + Criar filho ({{ typeLabel(newType()) }})
+      </button>
+      <button type="button" (click)="select(cb.id); contextMenu.set(null)">Selecionar</button>
+      <button type="button" class="danger" (click)="removeBlock(cb); contextMenu.set(null)">Excluir</button>
+    </div>
+  }
 }
 
 @if (error(); as err) {

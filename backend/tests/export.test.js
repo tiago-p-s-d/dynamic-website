@@ -89,3 +89,16 @@ test('exporters handle button, image, html, nested container, and dynamic templa
   assert.match(html, /<a href="\/docs">Docs &lt;v1&gt;<\/a>/);
   assert.match(css, /\.b-1 \{[\s\S]*flex-direction: row;/);
 });
+
+test('generatePage includes per-page custom_css and custom_js', () => {
+  const files = generatePage({
+    title: 'Styled',
+    url: '/styled',
+    custom_css: '.hero { color: red; }',
+    custom_js: 'console.log("hi");',
+    components: [],
+  });
+
+  assert.match(files[1].content, /\.hero \{ color: red; \}/);
+  assert.match(files[2].content, /console\.log\("hi"\);/);
+});

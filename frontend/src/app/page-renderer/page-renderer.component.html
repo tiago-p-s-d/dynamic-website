@@ -15,6 +15,9 @@
     </div>
   }
   @case ('ok') {
+    @if (customStyleTag(); as styleTag) {
+      <div style="display: none" [innerHTML]="styleTag"></div>
+    }
     <main class="page">
       <app-block-list [blocks]="rootComponents()" [allBlocks]="allComponents()" />
     </main>

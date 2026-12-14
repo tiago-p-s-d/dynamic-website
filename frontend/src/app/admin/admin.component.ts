@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, HostListener, computed, inject, signal } from '@angular/core';
-import { Title } from '@angular/platform-browser';
+import { Component, HostListener, computed, inject, linkedSignal, signal } from '@angular/core';
+import { DomSanitizer, Title } from '@angular/platform-browser';
 import { Observable, forkJoin } from 'rxjs';
 import { BLOCK_SCHEMAS } from '../blocks/schemas';
+import { buildLiveHtml } from '../core/live-html.utils';
 import { ComponentType, Page, PageComponentNode, PageWithComponents } from '../core/models';
 import { PageService } from '../core/page.service';
 import { BlockListComponent } from '../shared/block-list.component';
@@ -27,6 +28,7 @@ export const DEVICES = [
 })
 export class AdminComponent {
   private api = inject(PageService);
+  private sanitizer = inject(DomSanitizer);
 
   protected readonly schemas = BLOCK_SCHEMAS;
 
@@ -50,6 +52,16 @@ export class AdminComponent {
 
   protected exportOpen = signal(false);
   protected typesOpen = signal(false);
+  protected liveHtmlOpen = signal(true);
+  protected codeTab = signal<'html' | 'css' | 'js'>('html');
+  protected pageCss = signal('');
+  protected pageJs = signal('');
+  protected copiedHtml = signal(false);
+
+  protected contextMenu = signal<{ id: number; x: number; y: number } | null>(null);
+
+  protected draggedId = signal<number | null>(null);
+  protected dropTargetId = signal<number | 'root' | null>(null);
 
   protected busy = signal(false);
   protected error = signal<string | null>(null);
@@ -109,6 +121,26 @@ export class AdminComponent {
       .sort((a, b) => a.order_index - b.order_index || a.id - b.id),
   );
 
+  protected liveHtml = computed(() => buildLiveHtml(this.previewAllBlocks()));
+
+  protected htmlDraft = linkedSignal(() => this.liveHtml());
+
+  protected previewCustomStyleTag = computed(() => {
+    const css = this.pageCss();
+    return css && css.trim() ? this.sanitizer.bypassSecurityTrustHtml(`<style>${css}</style>`) : null;
+  });
+
+  protected codeDirty = computed(() => {
+    const p = this.page();
+    if (!p) return false;
+    return this.pageCss() !== (p.custom_css ?? '') || this.pageJs() !== (p.custom_js ?? '');
+  });
+
+  protected contextBlock = computed(() => {
+    const cm = this.contextMenu();
+    return cm ? this.allBlocks().find((b) => b.id === cm.id) ?? null : null;
+  });
+
   constructor() {
     inject(Title).setTitle('Admin · Page Builder');
     this.loadPages();
@@ -138,6 +170,8 @@ export class AdminComponent {
         this.page.set(page);
         this.editTitle.set(page.title);
         this.editUrl.set(page.url);
+        this.pageCss.set(page.custom_css ?? '');
+        this.pageJs.set(page.custom_js ?? '');
         this.select(null, true);
       },
       error: (e) => this.fail(e),
@@ -193,19 +227,51 @@ export class AdminComponent {
     this.draft.set(block ? structuredClone(block.config) : null);
   }
 
-  protected addBlock() {
+  protected addBlock(explicitParentId?: number | null) {
     const page = this.page();
     const type = this.newType();
     if (!page || !this.confirmDiscard()) return;
 
     const selected = this.selected();
-    const parentId = selected?.component === 'container' ? selected.id : selected?.parent_id ?? null;
+    const parentId =
+      explicitParentId !== undefined
+        ? explicitParentId
+        : selected?.component === 'container'
+          ? selected.id
+          : selected?.parent_id ?? null;
     const schema = this.schemaFor(type);
     const config = structuredClone(schema?.defaults ?? {});
     this.run(this.api.addComponent({ page_id: page.id, component: type, parent_id: parentId, config }), (node) => {
       const tpl = this.componentTypes().find((t) => t.name === type)?.template ?? null;
       this.patchComponents((list) => [...list, { ...node, template: tpl }]);
       this.select(node.id, true);
+    });
+  }
+
+  protected availableParents(block: PageComponentNode): PageComponentNode[] {
+    const all = this.allBlocks();
+    const excluded = new Set<number>([block.id]);
+    let added = true;
+    while (added) {
+      added = false;
+      for (const node of all) {
+        if (node.parent_id !== null && excluded.has(node.parent_id) && !excluded.has(node.id)) {
+          excluded.add(node.id);
+          added = true;
+        }
+      }
+    }
+    return all.filter((c) => c.component === 'container' && !excluded.has(c.id));
+  }
+
+  protected moveToParent(block: PageComponentNode, rawParentId: string) {
+    const parentId = rawParentId === '' ? null : Number(rawParentId);
+    if (parentId === block.parent_id) return;
+    const siblingCount = this.allBlocks().filter((c) => c.parent_id === parentId).length;
+    this.run(this.api.updateComponent(block.id, { parent_id: parentId, order_index: siblingCount }), (node) => {
+      this.patchComponents((list) =>
+        list.map((c) => (c.id === node.id ? { ...c, parent_id: node.parent_id, order_index: node.order_index } : c)),
+      );
     });
   }
 
@@ -265,11 +331,165 @@ export class AdminComponent {
   }
 
   protected schemaFor(name: string): { label?: string; fields?: import('../blocks/schemas').FieldSchema[]; defaults?: Record<string, unknown> } | null {
-    return this.schemas[name] ?? this.componentTypes().find((t) => t.name === name)?.schema ?? null;
+    return this.componentTypes().find((t) => t.name === name)?.schema ?? this.schemas[name] ?? null;
   }
 
   protected typeLabel(name: string): string {
     return this.schemaFor(name)?.label ?? name;
+  }
+
+  // ---------- drag & drop ----------
+
+  protected onDragStart(id: number, event: DragEvent) {
+    this.draggedId.set(id);
+    event.dataTransfer?.setData('text/plain', String(id));
+  }
+
+  protected onDragOver(target: number | 'root', event: DragEvent) {
+    if (this.draggedId() === null || this.draggedId() === target) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.dropTargetId.set(target);
+  }
+
+  protected onDropOnBlock(target: PageComponentNode, event: DragEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    const draggedId = this.draggedId();
+    this.onDragEnd();
+    if (draggedId === null || draggedId === target.id) return;
+
+    const dragged = this.allBlocks().find((b) => b.id === draggedId);
+    if (!dragged) return;
+
+    // Prevent dropping a container into its own descendant
+    if (this.isDescendant(draggedId, target.id)) {
+      this.error.set('Não é possível colocar um container dentro de si mesmo ou de um filho.');
+      return;
+    }
+
+    if (target.component === 'container') {
+      const siblingCount = this.allBlocks().filter((c) => c.parent_id === target.id).length;
+      this.run(this.api.updateComponent(dragged.id, { parent_id: target.id, order_index: siblingCount }), (node) => {
+        this.patchComponents((list) =>
+          list.map((c) => (c.id === node.id ? { ...c, parent_id: node.parent_id, order_index: node.order_index } : c)),
+        );
+      });
+      return;
+    }
+
+    // Reorder / move next to target inside target.parent_id
+    const targetParent = target.parent_id;
+    const siblings = this.allBlocks()
+      .filter((c) => c.parent_id === targetParent && c.id !== dragged.id)
+      .sort((a, b) => a.order_index - b.order_index || a.id - b.id);
+    const targetIdx = siblings.findIndex((s) => s.id === target.id);
+    siblings.splice(targetIdx < 0 ? siblings.length : targetIdx, 0, { ...dragged, parent_id: targetParent });
+
+    const updates = siblings
+      .map((b, index) => ({ b, index }))
+      .filter(({ b, index }) => b.id === dragged.id || b.order_index !== index);
+
+    this.run(
+      forkJoin(
+        updates.map(({ b, index }) =>
+          this.api.updateComponent(b.id, b.id === dragged.id ? { parent_id: targetParent, order_index: index } : { order_index: index }),
+        ),
+      ),
+      (nodes) => {
+        const byId = new Map(nodes.map((n) => [n.id, n]));
+        this.patchComponents((all) =>
+          all.map((c) => {
+            const u = byId.get(c.id);
+            return u ? { ...c, parent_id: u.parent_id, order_index: u.order_index } : c;
+          }),
+        );
+      },
+    );
+  }
+
+  protected onDropOnRoot(event: DragEvent) {
+    event.preventDefault();
+    const draggedId = this.draggedId();
+    this.onDragEnd();
+    if (draggedId === null) return;
+    const dragged = this.allBlocks().find((b) => b.id === draggedId);
+    if (!dragged || dragged.parent_id === null) return;
+    const rootCount = this.allBlocks().filter((c) => c.parent_id === null).length;
+    this.run(this.api.updateComponent(dragged.id, { parent_id: null, order_index: rootCount }), (node) => {
+      this.patchComponents((list) =>
+        list.map((c) => (c.id === node.id ? { ...c, parent_id: null, order_index: node.order_index } : c)),
+      );
+    });
+  }
+
+  protected onDragEnd() {
+    this.draggedId.set(null);
+    this.dropTargetId.set(null);
+  }
+
+  private isDescendant(ancestorId: number, candidateId: number): boolean {
+    let cur = this.allBlocks().find((b) => b.id === candidateId);
+    while (cur && cur.parent_id !== null) {
+      if (cur.parent_id === ancestorId) return true;
+      cur = this.allBlocks().find((b) => b.id === cur!.parent_id);
+    }
+    return false;
+  }
+
+  protected async copyLiveHtml() {
+    await navigator.clipboard.writeText(this.htmlDraft());
+    this.copiedHtml.set(true);
+    setTimeout(() => this.copiedHtml.set(false), 1500);
+  }
+
+  protected applyHtmlDraft() {
+    const page = this.page();
+    if (!page) return;
+    const html = this.htmlDraft();
+    const sel = this.selected();
+    if (sel && sel.component === 'html') {
+      const nextConfig = { ...sel.config, html };
+      this.run(this.api.updateComponent(sel.id, { config: nextConfig }), (node) => {
+        this.patchComponents((list) => list.map((c) => (c.id === node.id ? { ...c, config: node.config } : c)));
+        this.draft.set(structuredClone(node.config));
+      });
+      return;
+    }
+    this.run(this.api.addComponent({ page_id: page.id, component: 'html', config: { html, css: '' } }), (node) => {
+      this.patchComponents((list) => [...list, node]);
+      this.select(node.id, true);
+    });
+  }
+
+  protected savePageCode() {
+    const p = this.page();
+    if (!p) return;
+    this.run(this.api.updatePage(p.id, { custom_css: this.pageCss(), custom_js: this.pageJs() }), (updated) => {
+      this.page.update((cur) =>
+        cur ? { ...cur, custom_css: updated.custom_css, custom_js: updated.custom_js } : cur,
+      );
+    });
+  }
+
+  // ---------- context menu ----------
+
+  protected openContextMenu(ev: { id: number; x: number; y: number }) {
+    this.contextMenu.set(ev);
+  }
+
+  protected createChildFromContext(block: PageComponentNode) {
+    this.contextMenu.set(null);
+    if (block.component !== 'container') {
+      this.error.set(`Apenas componentes do tipo "container" podem conter filhos ("${block.component}" não aceita filhos).`);
+      return;
+    }
+    this.addBlock(block.id);
+  }
+
+  @HostListener('document:click')
+  protected closeContextMenu() {
+    if (this.contextMenu()) this.contextMenu.set(null);
   }
 
   // ---------- canvas ----------

@@ -74,11 +74,17 @@ ${body}
 </html>
 `;
 
+  const customCss = typeof page.custom_css === 'string' && page.custom_css.trim()
+    ? '\n/* ---------- CSS personalizado da página ---------- */\n\n' + page.custom_css.trim() + '\n'
+    : '';
   const styles = `/* Gerado pelo Page Builder em ${generatedAt} — página ${page.url} */
 
 ${BASE_CSS}
-${css.length ? '\n/* ---------- componentes ---------- */\n\n' + css.join('\n\n') + '\n' : ''}`;
+${css.length ? '\n/* ---------- componentes ---------- */\n\n' + css.join('\n\n') + '\n' : ''}${customCss}`;
 
+  const customJs = typeof page.custom_js === 'string' && page.custom_js.trim()
+    ? '\n    ' + page.custom_js.trim().replace(/\n/g, '\n    ')
+    : '\n    // Adicione aqui o comportamento da página.';
   const script = `// Gerado pelo Page Builder em ${generatedAt} — página ${page.url}
 (function () {
   'use strict';
@@ -86,8 +92,7 @@ ${css.length ? '\n/* ---------- componentes ---------- */\n\n' + css.join('\n\n'
   var page = ${JSON.stringify({ title: page.title, url: page.url })};
 
   document.addEventListener('DOMContentLoaded', function () {
-    document.documentElement.dataset.page = page.url;
-    // Adicione aqui o comportamento da página.
+    document.documentElement.dataset.page = page.url;${customJs}
   });
 })();
 `;

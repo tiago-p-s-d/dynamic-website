@@ -85,12 +85,18 @@ router.post('/', asyncHandler(async (req, res) => {
   res.status(201).json(await db('pages').where({ id }).first());
 }));
 
-// PUT /api/pages/:id { url?, title? }
+// PUT /api/pages/:id { url?, title?, custom_css?, custom_js? }
 router.put('/:id', asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const changes = {};
   if (req.body.url !== undefined) changes.url = normalizeUrl(req.body.url);
   if (req.body.title !== undefined) changes.title = String(req.body.title).trim();
+  if (req.body.custom_css !== undefined) {
+    changes.custom_css = req.body.custom_css === null ? null : String(req.body.custom_css);
+  }
+  if (req.body.custom_js !== undefined) {
+    changes.custom_js = req.body.custom_js === null ? null : String(req.body.custom_js);
+  }
   if (changes.url === null || changes.title === '') throw createError(400, 'Invalid url or title');
   if (!Object.keys(changes).length) throw createError(400, 'Nothing to update');
 
