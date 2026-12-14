@@ -1,16 +1,57 @@
 services:
   db:
-    image: mysql:8.0  
+    image: mysql:8.0
     container_name: projeto_banco_mysql
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: psswd123
       MYSQL_DATABASE: dynamic_website
-
     ports:
       - "3306:3306"
     volumes:
-      - db_data:/var/lib/mysql 
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-ppsswd123"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    container_name: projeto_backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: psswd123
+      DB_NAME: dynamic_website
+      CORS_ORIGIN: http://localhost:4200
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    command: sh -c "npx knex migrate:latest && npx knex seed:run && npx nodemon ./bin/www"
+
+  frontend:
+    build: ./frontend
+    container_name: projeto_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      NG_CLI_ANALYTICS: "false"
+    ports:
+      - "4200:4200"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    command: npx ng serve --host 0.0.0.0 --port 4200 --poll 2000
 
 volumes:
   db_data:
