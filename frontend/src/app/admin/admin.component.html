@@ -137,15 +137,24 @@
       </div>
     } @else if (page(); as p) {
       <header class="section-head">Página</header>
-      <dl class="pad page-props">
-        <dt>Título</dt><dd>{{ p.title }}</dd>
-        <dt>Rota</dt><dd class="mono">{{ p.url }}</dd>
-        <dt>Camadas</dt><dd>{{ blocks().length }}</dd>
-      </dl>
+      <form class="pad page-form" (submit)="savePageMeta($event)">
+        <label>
+          <span>Título</span>
+          <input [value]="editTitle()" (input)="editTitle.set(value($event))" />
+        </label>
+        <label>
+          <span>Rota</span>
+          <input class="mono" [value]="editUrl()" (input)="editUrl.set(value($event))" />
+        </label>
+        <div class="page-meta muted">Camadas: {{ blocks().length }}</div>
+        <div class="props-actions inline">
+          <button type="button" class="danger" [disabled]="busy()" (click)="deletePage()">Excluir</button>
+          <button type="submit" class="primary" [disabled]="!pageDirty() || !editTitle().trim() || !editUrl().trim() || busy()">
+            Salvar página
+          </button>
+        </div>
+      </form>
       <p class="pad muted">Selecione uma camada para editar suas propriedades.</p>
-      <div class="props-actions">
-        <button type="button" class="danger" (click)="deletePage()">Excluir página</button>
-      </div>
     } @else {
       <p class="pad muted">Nada selecionado.</p>
     }

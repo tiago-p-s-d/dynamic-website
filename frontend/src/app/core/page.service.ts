@@ -23,6 +23,10 @@ export class PageService {
     return this.http.post<Page>(`${API_URL}/pages`, page);
   }
 
+  updatePage(id: number, page: Partial<Pick<Page, 'url' | 'title'>>) {
+    return this.http.put<Page>(`${API_URL}/pages/${id}`, page);
+  }
+
   deletePage(id: number) {
     return this.http.delete<void>(`${API_URL}/pages/${id}`);
   }

@@ -40,6 +40,9 @@ export class AdminComponent {
   protected newTitle = signal('');
   protected newType = signal('text');
 
+  protected editTitle = signal('');
+  protected editUrl = signal('');
+
   protected readonly devices = DEVICES;
   protected device = signal<(typeof DEVICES)[number]>(DEVICES[0]);
   protected zoom = signal(0.75);
@@ -61,6 +64,12 @@ export class AdminComponent {
     const block = this.selected();
     const draft = this.draft();
     return !!block && !!draft && JSON.stringify(block.config) !== JSON.stringify(draft);
+  });
+
+  protected pageDirty = computed(() => {
+    const p = this.page();
+    if (!p) return false;
+    return this.editTitle().trim() !== p.title || this.editUrl().trim() !== p.url;
   });
 
   protected previewBlocks = computed(() => {
@@ -92,6 +101,8 @@ export class AdminComponent {
     this.api.getPage(id).subscribe({
       next: (page) => {
         this.page.set(page);
+        this.editTitle.set(page.title);
+        this.editUrl.set(page.url);
         this.select(null, true);
       },
       error: (e) => this.fail(e),
@@ -109,6 +120,21 @@ export class AdminComponent {
       this.newTitle.set('');
       this.loadPages();
       this.openPage(page.id);
+    });
+  }
+
+  protected savePageMeta(event: Event) {
+    event.preventDefault();
+    const p = this.page();
+    const title = this.editTitle().trim();
+    const url = this.editUrl().trim();
+    if (!p || !title || !url) return;
+
+    this.run(this.api.updatePage(p.id, { title, url }), (updated) => {
+      this.page.update((cur) => (cur ? { ...cur, title: updated.title, url: updated.url } : cur));
+      this.editTitle.set(updated.title);
+      this.editUrl.set(updated.url);
+      this.pages.update((list) => list.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)));
     });
   }
 
