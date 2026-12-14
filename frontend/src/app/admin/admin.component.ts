@@ -193,19 +193,51 @@ export class AdminComponent {
     this.draft.set(block ? structuredClone(block.config) : null);
   }
 
-  protected addBlock() {
+  protected addBlock(explicitParentId?: number | null) {
     const page = this.page();
     const type = this.newType();
     if (!page || !this.confirmDiscard()) return;
 
     const selected = this.selected();
-    const parentId = selected?.component === 'container' ? selected.id : selected?.parent_id ?? null;
+    const parentId =
+      explicitParentId !== undefined
+        ? explicitParentId
+        : selected?.component === 'container'
+          ? selected.id
+          : selected?.parent_id ?? null;
     const schema = this.schemaFor(type);
     const config = structuredClone(schema?.defaults ?? {});
     this.run(this.api.addComponent({ page_id: page.id, component: type, parent_id: parentId, config }), (node) => {
       const tpl = this.componentTypes().find((t) => t.name === type)?.template ?? null;
       this.patchComponents((list) => [...list, { ...node, template: tpl }]);
       this.select(node.id, true);
+    });
+  }
+
+  protected availableParents(block: PageComponentNode): PageComponentNode[] {
+    const all = this.allBlocks();
+    const excluded = new Set<number>([block.id]);
+    let added = true;
+    while (added) {
+      added = false;
+      for (const node of all) {
+        if (node.parent_id !== null && excluded.has(node.parent_id) && !excluded.has(node.id)) {
+          excluded.add(node.id);
+          added = true;
+        }
+      }
+    }
+    return all.filter((c) => c.component === 'container' && !excluded.has(c.id));
+  }
+
+  protected moveToParent(block: PageComponentNode, rawParentId: string) {
+    const parentId = rawParentId === '' ? null : Number(rawParentId);
+    if (parentId === block.parent_id) return;
+    const siblingCount = this.allBlocks().filter((c) => c.parent_id === parentId).length;
+    this.run(this.api.updateComponent(block.id, { parent_id: parentId, order_index: siblingCount }), (node) => {
+      this.patchComponents((list) =>
+        list.map((c) => (c.id === node.id ? { ...c, parent_id: node.parent_id, order_index: node.order_index } : c)),
+      );
     });
   }
 

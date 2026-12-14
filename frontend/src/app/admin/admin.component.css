@@ -175,6 +175,21 @@ input:focus, select:focus { outline: none; border-color: var(--accent); backgrou
 }
 .page-meta { font-size: 11px; }
 .props-actions.inline { padding: 0.4rem 0 0; border-top: 0; margin-top: 0; }
+.parent-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--panel-border);
+}
+.parent-field span { color: #8c8c8c; font-size: 11px; }
+.parent-field select {
+  border: 1px solid #d9d9d9;
+  border-radius: 4px;
+  padding: 0.35rem 0.5rem;
+  background: #fff;
+}
 
 .toast {
   position: fixed;

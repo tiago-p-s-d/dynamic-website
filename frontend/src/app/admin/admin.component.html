@@ -81,6 +81,9 @@
                 <span class="grow ellipsis">{{ summary(row.node) }}</span>
               </button>
               <span class="layer-actions">
+                @if (row.node.component === 'container') {
+                  <button type="button" title="Adicionar componente selecionado dentro deste container" [disabled]="busy()" (click)="addBlock(row.node.id)">+</button>
+                }
                 <button type="button" title="Subir" [disabled]="row.index === 0 || busy()" (click)="move(row.node, -1)">↑</button>
                 <button type="button" title="Descer" [disabled]="row.index === row.siblingCount - 1 || busy()" (click)="move(row.node, 1)">↓</button>
                 <button type="button" title="Remover (Delete)" [disabled]="busy()" (click)="removeBlock(row.node)">✕</button>
@@ -124,6 +127,15 @@
         <span class="mono muted">#{{ block.id }}</span>
       </header>
       <div class="pad">
+        <label class="parent-field">
+          <span>Container pai</span>
+          <select [value]="block.parent_id ?? ''" [disabled]="busy()" (change)="moveToParent(block, value($event))">
+            <option value="">Raiz da página</option>
+            @for (c of availableParents(block); track c.id) {
+              <option [value]="c.id">Container #{{ c.id }}</option>
+            }
+          </select>
+        </label>
         <app-config-form
           [blockKey]="block.id"
           [fields]="schemaFor(block.component)?.fields"
