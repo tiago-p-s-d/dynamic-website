@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { Title } from '@angular/platform-browser';
+import { DomSanitizer, Title } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 import { catchError, map, of, startWith, switchMap, tap } from 'rxjs';
 import { PageWithComponents } from '../core/models';
@@ -24,6 +24,7 @@ export class PageRendererComponent {
   private route = inject(ActivatedRoute);
   private pages = inject(PageService);
   private title = inject(Title);
+  private sanitizer = inject(DomSanitizer);
 
   // A rota '**' reaproveita o componente entre navegações, então reagimos a cada mudança de URL.
   protected state = toSignal(
@@ -58,4 +59,10 @@ export class PageRendererComponent {
       .filter((c) => c.parent_id === null)
       .sort((a, b) => a.order_index - b.order_index),
   );
+
+  protected customStyleTag = computed(() => {
+    const s = this.state();
+    const css = s.status === 'ok' ? s.page.custom_css : null;
+    return css && css.trim() ? this.sanitizer.bypassSecurityTrustHtml(`<style>${css}</style>`) : null;
+  });
 }

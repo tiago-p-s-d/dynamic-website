@@ -129,6 +129,9 @@
         <div class="frame-wrap" [style.zoom]="zoom()">
           <div class="frame-label">{{ p.title }} — {{ device().label }} {{ device().width }}</div>
           <div class="frame" [style.width.px]="device().width" (click)="$event.stopPropagation()">
+            @if (previewCustomStyleTag(); as styleTag) {
+              <div style="display: none" [innerHTML]="styleTag"></div>
+            }
             <main class="page">
               <app-block-list
                 [blocks]="previewBlocks()"
@@ -136,6 +139,7 @@
                 [editable]="true"
                 [selectedId]="selectedId()"
                 (selectBlock)="select($event)"
+                (contextBlock)="openContextMenu($event)"
               />
             </main>
           </div>
@@ -148,10 +152,46 @@
     @if (liveHtmlOpen() && page()) {
       <section class="live-html">
         <header>
-          <span>HTML ao vivo</span>
-          <button type="button" (click)="copyLiveHtml()">{{ copiedHtml() ? 'Copiado!' : 'Copiar HTML' }}</button>
+          <div class="code-tabs">
+            <button type="button" [class.active]="codeTab() === 'html'" (click)="codeTab.set('html')">HTML</button>
+            <button type="button" [class.active]="codeTab() === 'css'" (click)="codeTab.set('css')">CSS</button>
+            <button type="button" [class.active]="codeTab() === 'js'" (click)="codeTab.set('js')">JS</button>
+          </div>
+          <div class="code-actions">
+            @if (codeTab() === 'html') {
+              <button type="button" (click)="copyLiveHtml()">{{ copiedHtml() ? 'Copiado!' : 'Copiar HTML' }}</button>
+              <button type="button" class="primary" [disabled]="busy()" (click)="applyHtmlDraft()">
+                {{ selected()?.component === 'html' ? 'Atualizar bloco HTML' : 'Salvar como bloco HTML' }}
+              </button>
+            } @else {
+              <button type="button" class="primary" [disabled]="!codeDirty() || busy()" (click)="savePageCode()">
+                {{ codeDirty() ? 'Salvar ' + codeTab().toUpperCase() : 'Salvo' }}
+              </button>
+            }
+          </div>
         </header>
-        <pre><code>{{ liveHtml() }}</code></pre>
+
+        @switch (codeTab()) {
+          @case ('html') {
+            <textarea class="code-editor" [value]="htmlDraft()" (input)="htmlDraft.set(value($event))"></textarea>
+          }
+          @case ('css') {
+            <textarea
+              class="code-editor"
+              placeholder="/* CSS personalizado desta página (salvo no banco) */"
+              [value]="pageCss()"
+              (input)="pageCss.set(value($event))"
+            ></textarea>
+          }
+          @case ('js') {
+            <textarea
+              class="code-editor"
+              placeholder="// JavaScript personalizado desta página (salvo no banco)"
+              [value]="pageJs()"
+              (input)="pageJs.set(value($event))"
+            ></textarea>
+          }
+        }
       </section>
     }
   </div>
@@ -222,6 +262,18 @@
     (changed)="loadComponentTypes()"
     (closed)="typesOpen.set(false)"
   />
+}
+
+@if (contextMenu(); as cm) {
+  @if (contextBlock(); as cb) {
+    <div class="ctx-menu" [style.left.px]="cm.x" [style.top.px]="cm.y" (click)="$event.stopPropagation()">
+      <button type="button" (click)="createChildFromContext(cb)">
+        + Criar filho ({{ typeLabel(newType()) }})
+      </button>
+      <button type="button" (click)="select(cb.id); contextMenu.set(null)">Selecionar</button>
+      <button type="button" class="danger" (click)="removeBlock(cb); contextMenu.set(null)">Excluir</button>
+    </div>
+  }
 }
 
 @if (error(); as err) {

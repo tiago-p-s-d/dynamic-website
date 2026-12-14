@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, HostListener, computed, inject, signal } from '@angular/core';
-import { Title } from '@angular/platform-browser';
+import { Component, HostListener, computed, inject, linkedSignal, signal } from '@angular/core';
+import { DomSanitizer, Title } from '@angular/platform-browser';
 import { Observable, forkJoin } from 'rxjs';
 import { BLOCK_SCHEMAS } from '../blocks/schemas';
 import { buildLiveHtml } from '../core/live-html.utils';
@@ -28,6 +28,7 @@ export const DEVICES = [
 })
 export class AdminComponent {
   private api = inject(PageService);
+  private sanitizer = inject(DomSanitizer);
 
   protected readonly schemas = BLOCK_SCHEMAS;
 
@@ -52,7 +53,12 @@ export class AdminComponent {
   protected exportOpen = signal(false);
   protected typesOpen = signal(false);
   protected liveHtmlOpen = signal(true);
+  protected codeTab = signal<'html' | 'css' | 'js'>('html');
+  protected pageCss = signal('');
+  protected pageJs = signal('');
   protected copiedHtml = signal(false);
+
+  protected contextMenu = signal<{ id: number; x: number; y: number } | null>(null);
 
   protected draggedId = signal<number | null>(null);
   protected dropTargetId = signal<number | 'root' | null>(null);
@@ -117,6 +123,24 @@ export class AdminComponent {
 
   protected liveHtml = computed(() => buildLiveHtml(this.previewAllBlocks()));
 
+  protected htmlDraft = linkedSignal(() => this.liveHtml());
+
+  protected previewCustomStyleTag = computed(() => {
+    const css = this.pageCss();
+    return css && css.trim() ? this.sanitizer.bypassSecurityTrustHtml(`<style>${css}</style>`) : null;
+  });
+
+  protected codeDirty = computed(() => {
+    const p = this.page();
+    if (!p) return false;
+    return this.pageCss() !== (p.custom_css ?? '') || this.pageJs() !== (p.custom_js ?? '');
+  });
+
+  protected contextBlock = computed(() => {
+    const cm = this.contextMenu();
+    return cm ? this.allBlocks().find((b) => b.id === cm.id) ?? null : null;
+  });
+
   constructor() {
     inject(Title).setTitle('Admin · Page Builder');
     this.loadPages();
@@ -146,6 +170,8 @@ export class AdminComponent {
         this.page.set(page);
         this.editTitle.set(page.title);
         this.editUrl.set(page.url);
+        this.pageCss.set(page.custom_css ?? '');
+        this.pageJs.set(page.custom_js ?? '');
         this.select(null, true);
       },
       error: (e) => this.fail(e),
@@ -337,7 +363,10 @@ export class AdminComponent {
     if (!dragged) return;
 
     // Prevent dropping a container into its own descendant
-    if (this.isDescendant(draggedId, target.id)) return;
+    if (this.isDescendant(draggedId, target.id)) {
+      this.error.set('Não é possível colocar um container dentro de si mesmo ou de um filho.');
+      return;
+    }
 
     if (target.component === 'container') {
       const siblingCount = this.allBlocks().filter((c) => c.parent_id === target.id).length;
@@ -409,9 +438,58 @@ export class AdminComponent {
   }
 
   protected async copyLiveHtml() {
-    await navigator.clipboard.writeText(this.liveHtml());
+    await navigator.clipboard.writeText(this.htmlDraft());
     this.copiedHtml.set(true);
     setTimeout(() => this.copiedHtml.set(false), 1500);
+  }
+
+  protected applyHtmlDraft() {
+    const page = this.page();
+    if (!page) return;
+    const html = this.htmlDraft();
+    const sel = this.selected();
+    if (sel && sel.component === 'html') {
+      const nextConfig = { ...sel.config, html };
+      this.run(this.api.updateComponent(sel.id, { config: nextConfig }), (node) => {
+        this.patchComponents((list) => list.map((c) => (c.id === node.id ? { ...c, config: node.config } : c)));
+        this.draft.set(structuredClone(node.config));
+      });
+      return;
+    }
+    this.run(this.api.addComponent({ page_id: page.id, component: 'html', config: { html, css: '' } }), (node) => {
+      this.patchComponents((list) => [...list, node]);
+      this.select(node.id, true);
+    });
+  }
+
+  protected savePageCode() {
+    const p = this.page();
+    if (!p) return;
+    this.run(this.api.updatePage(p.id, { custom_css: this.pageCss(), custom_js: this.pageJs() }), (updated) => {
+      this.page.update((cur) =>
+        cur ? { ...cur, custom_css: updated.custom_css, custom_js: updated.custom_js } : cur,
+      );
+    });
+  }
+
+  // ---------- context menu ----------
+
+  protected openContextMenu(ev: { id: number; x: number; y: number }) {
+    this.contextMenu.set(ev);
+  }
+
+  protected createChildFromContext(block: PageComponentNode) {
+    this.contextMenu.set(null);
+    if (block.component !== 'container') {
+      this.error.set(`Apenas componentes do tipo "container" podem conter filhos ("${block.component}" não aceita filhos).`);
+      return;
+    }
+    this.addBlock(block.id);
+  }
+
+  @HostListener('document:click')
+  protected closeContextMenu() {
+    if (this.contextMenu()) this.contextMenu.set(null);
   }
 
   // ---------- canvas ----------

@@ -2,6 +2,8 @@ export interface Page {
   id: number;
   url: string;
   title: string;
+  custom_css?: string | null;
+  custom_js?: string | null;
   created_at?: string;
   updated_at?: string;
 }

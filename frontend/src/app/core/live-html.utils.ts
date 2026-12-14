@@ -38,6 +38,8 @@ function renderNode(node: PageComponentNode, all: PageComponentNode[], depth: nu
       ['border-radius', px(c['borderRadius'])],
       ['padding', px(c['padding']) ?? '16px'],
       ['margin', px(c['margin'])],
+      ['width', px(c['width'])],
+      ['height', px(c['height'])],
       ['max-width', px(c['maxWidth'])],
     ]);
     const children = all
@@ -58,6 +60,8 @@ function renderNode(node: PageComponentNode, all: PageComponentNode[], depth: nu
       ['font-style', str(c['fontStyle'])],
       ['text-align', str(c['textAlign'])],
       ['line-height', str(c['lineHeight'])],
+      ['width', px(c['width'])],
+      ['height', px(c['height'])],
       ['margin', px(c['margin'])],
       ['padding', px(c['padding'])],
     ]);
@@ -77,6 +81,8 @@ function renderNode(node: PageComponentNode, all: PageComponentNode[], depth: nu
       ['font-weight', str(c['fontWeight']) ?? '600'],
       ['border-radius', px(c['borderRadius']) ?? '6px'],
       ['padding', `${px(c['paddingY']) ?? '10px'} ${px(c['paddingX']) ?? '20px'}`],
+      ['width', px(c['width'])],
+      ['height', px(c['height'])],
       ['margin', px(c['margin'])],
     ]);
     const inner = href ? `<a href="${esc(href)}"${target}${style}>${label}</a>` : `<button type="button"${style}>${label}</button>`;

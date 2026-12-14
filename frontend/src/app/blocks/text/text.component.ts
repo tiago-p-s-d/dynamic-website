@@ -11,6 +11,8 @@ export interface TextConfig {
   fontStyle?: 'normal' | 'italic';
   textAlign?: 'left' | 'center' | 'right' | 'justify';
   lineHeight?: number | string;
+  width?: number | string;
+  height?: number | string;
   margin?: number | string;
   padding?: number | string;
 }
@@ -48,6 +50,8 @@ export class TextComponent {
       'font-style': str(c.fontStyle),
       'text-align': str(c.textAlign),
       'line-height': str(c.lineHeight),
+      width: px(c.width),
+      height: px(c.height),
       margin: px(c.margin),
       padding: px(c.padding),
     };

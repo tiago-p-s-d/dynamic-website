@@ -19,6 +19,7 @@ import { PageComponentNode } from '../core/models';
           class="editable"
           [class.selected]="block.id === selectedId()"
           (click)="$event.stopPropagation(); selectBlock.emit(block.id)"
+          (contextmenu)="onContextMenu(block.id, $event)"
         >
           <ng-container *ngTemplateOutlet="render; context: { $implicit: block }" />
         </div>
@@ -36,6 +37,7 @@ import { PageComponentNode } from '../core/models';
             [editable]="editable()"
             [selectedId]="selectedId()"
             (selectBlock)="selectBlock.emit($event)"
+            (contextBlock)="contextBlock.emit($event)"
           />
         </app-container-block>
       } @else if (registry[block.component]; as cmp) {
@@ -72,9 +74,17 @@ export class BlockListComponent {
   editable = input(false);
   selectedId = input<number | null>(null);
   selectBlock = output<number>();
+  contextBlock = output<{ id: number; x: number; y: number }>();
 
   protected readonly registry = BLOCK_REGISTRY;
   protected effectiveAll = computed(() => this.allBlocks() ?? this.blocks());
+
+  protected onContextMenu(id: number, event: MouseEvent) {
+    if (!this.editable()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.contextBlock.emit({ id, x: event.clientX, y: event.clientY });
+  }
 
   protected childrenOf(parentId: number): PageComponentNode[] {
     return this.effectiveAll()
