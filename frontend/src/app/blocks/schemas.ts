@@ -22,9 +22,20 @@ const spacing = (key: string, label: string): FieldSchema => ({
   key, label, type: 'number', min: 0, step: 1, hint: 'em px',
 });
 
+const alignField = (key = 'align'): FieldSchema => ({
+  key,
+  label: 'Alinhamento',
+  type: 'select',
+  options: [
+    { value: 'left', label: 'Esquerda' },
+    { value: 'center', label: 'Centro' },
+    { value: 'right', label: 'Direita' },
+  ],
+});
+
 /**
- * Block types with a visual editor. Types without an entry here
- * (e.g. container, button, image) fall back to the raw JSON editor.
+ * Block types with a visual editor. Dynamic user-defined types supply their
+ * own `schema` from the `components` table.
  */
 export const BLOCK_SCHEMAS: Record<string, BlockSchema> = {
   text: {
@@ -76,6 +87,122 @@ export const BLOCK_SCHEMAS: Record<string, BlockSchema> = {
       { key: 'backgroundColor', label: 'Cor de fundo', type: 'color' },
       spacing('margin', 'Margem'),
       spacing('padding', 'Espaçamento interno'),
+    ],
+  },
+
+  button: {
+    label: 'Botão',
+    defaults: { label: 'Clique aqui', href: '', target: '_self', backgroundColor: '#2563eb', color: '#ffffff', fontSize: 16, borderRadius: 6, paddingX: 20, paddingY: 10 },
+    fields: [
+      { key: 'label', label: 'Texto do botão', type: 'text' },
+      { key: 'href', label: 'Link (URL ou rota)', type: 'text', hint: 'Opcional, ex.: /contato ou https://...' },
+      {
+        key: 'target', label: 'Abrir em', type: 'select',
+        options: [
+          { value: '_self', label: 'Mesma aba' },
+          { value: '_blank', label: 'Nova aba' },
+        ],
+      },
+      alignField('align'),
+      { key: 'fontSize', label: 'Tamanho da fonte', type: 'number', min: 10, max: 72, step: 1, hint: 'em px' },
+      {
+        key: 'fontWeight', label: 'Peso', type: 'select',
+        options: [
+          { value: '400', label: 'Normal (400)' },
+          { value: '500', label: 'Médio (500)' },
+          { value: '600', label: 'Semi-negrito (600)' },
+          { value: '700', label: 'Negrito (700)' },
+        ],
+      },
+      { key: 'color', label: 'Cor do texto', type: 'color' },
+      { key: 'backgroundColor', label: 'Cor de fundo', type: 'color' },
+      { key: 'borderRadius', label: 'Arredondamento', type: 'number', min: 0, max: 100, step: 1, hint: 'em px' },
+      spacing('paddingX', 'Padding horizontal'),
+      spacing('paddingY', 'Padding vertical'),
+      spacing('margin', 'Margem'),
+    ],
+  },
+
+  image: {
+    label: 'Imagem',
+    defaults: { src: '', alt: '', objectFit: 'cover', borderRadius: 0 },
+    fields: [
+      { key: 'src', label: 'URL da imagem (src)', type: 'text', hint: 'https://... ou /assets/...' },
+      { key: 'alt', label: 'Texto alternativo (alt)', type: 'text' },
+      alignField('align'),
+      { key: 'width', label: 'Largura', type: 'text', hint: 'ex.: 100% ou 400px' },
+      { key: 'height', label: 'Altura', type: 'text', hint: 'ex.: auto ou 240px' },
+      {
+        key: 'objectFit', label: 'Ajuste (object-fit)', type: 'select',
+        options: [
+          { value: 'cover', label: 'Cobrir (cover)' },
+          { value: 'contain', label: 'Conter (contain)' },
+          { value: 'fill', label: 'Esticar (fill)' },
+          { value: 'none', label: 'Original (none)' },
+        ],
+      },
+      { key: 'borderRadius', label: 'Arredondamento', type: 'number', min: 0, max: 200, step: 1, hint: 'em px' },
+      spacing('margin', 'Margem'),
+    ],
+  },
+
+  container: {
+    label: 'Container',
+    defaults: { direction: 'column', gap: 12, padding: 16 },
+    fields: [
+      {
+        key: 'direction', label: 'Direção (Flex)', type: 'select',
+        options: [
+          { value: 'column', label: 'Vertical (column)' },
+          { value: 'row', label: 'Horizontal (row)' },
+        ],
+      },
+      { key: 'gap', label: 'Espaço entre filhos (gap)', type: 'number', min: 0, max: 200, step: 1, hint: 'em px' },
+      {
+        key: 'justifyContent', label: 'Alinhamento principal', type: 'select',
+        options: [
+          { value: 'flex-start', label: 'Início' },
+          { value: 'center', label: 'Centro' },
+          { value: 'flex-end', label: 'Fim' },
+          { value: 'space-between', label: 'Espaço entre' },
+          { value: 'space-around', label: 'Espaço ao redor' },
+        ],
+      },
+      {
+        key: 'alignItems', label: 'Alinhamento cruzado', type: 'select',
+        options: [
+          { value: 'stretch', label: 'Esticar' },
+          { value: 'flex-start', label: 'Início' },
+          { value: 'center', label: 'Centro' },
+          { value: 'flex-end', label: 'Fim' },
+        ],
+      },
+      {
+        key: 'flexWrap', label: 'Quebra de linha', type: 'select',
+        options: [
+          { value: 'nowrap', label: 'Sem quebra' },
+          { value: 'wrap', label: 'Quebrar linha (wrap)' },
+        ],
+      },
+      { key: 'backgroundColor', label: 'Cor de fundo', type: 'color' },
+      { key: 'borderColor', label: 'Cor da borda', type: 'color' },
+      { key: 'borderWidth', label: 'Espessura da borda', type: 'number', min: 0, max: 20, step: 1, hint: 'em px' },
+      { key: 'borderRadius', label: 'Arredondamento', type: 'number', min: 0, max: 100, step: 1, hint: 'em px' },
+      { key: 'maxWidth', label: 'Largura máxima', type: 'text', hint: 'ex.: 800px ou 100%' },
+      spacing('padding', 'Espaçamento interno'),
+      spacing('margin', 'Margem'),
+    ],
+  },
+
+  html: {
+    label: 'HTML Customizado',
+    defaults: { html: '<div class="custom-box">Meu HTML</div>', css: '' },
+    fields: [
+      { key: 'html', label: 'Código HTML', type: 'textarea', hint: 'Cole ou escreva HTML livremente' },
+      { key: 'css', label: 'CSS (opcional)', type: 'textarea', hint: 'Estilos aplicados junto ao bloco' },
+      { key: 'backgroundColor', label: 'Cor de fundo', type: 'color' },
+      spacing('padding', 'Espaçamento interno'),
+      spacing('margin', 'Margem'),
     ],
   },
 };

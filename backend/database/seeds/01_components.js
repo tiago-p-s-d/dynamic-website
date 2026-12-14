@@ -10,6 +10,7 @@ exports.seed = async function (knex) {
       { name: 'container', description: 'Agrupa outros componentes em flex/grid' },
       { name: 'button', description: 'Botão com link/navegação' },
       { name: 'image', description: 'Imagem (src, alt, width, height...)' },
+      { name: 'html', description: 'Bloco de HTML e CSS customizado' },
     ])
     .onConflict('name')
     .merge(['description']);

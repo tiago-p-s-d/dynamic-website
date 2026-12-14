@@ -47,12 +47,15 @@ export class PageRendererComponent {
     { initialValue: { status: 'loading' } as ViewState },
   );
 
-  /** Só os componentes de nível raiz, na ordem de order_index (aninhamento vem na Etapa 3). */
-  protected rootComponents = computed(() => {
+  /** Só os componentes de nível raiz, na ordem de order_index. */
+  protected allComponents = computed(() => {
     const s = this.state();
-    if (s.status !== 'ok') return [];
-    return s.page.components
-      .filter((c) => c.parent_id === null)
-      .sort((a, b) => a.order_index - b.order_index);
+    return s.status === 'ok' ? s.page.components : [];
   });
+
+  protected rootComponents = computed(() =>
+    this.allComponents()
+      .filter((c) => c.parent_id === null)
+      .sort((a, b) => a.order_index - b.order_index),
+  );
 }

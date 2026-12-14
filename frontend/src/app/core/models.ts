@@ -12,6 +12,7 @@ export interface PageComponentNode {
   parent_id: number | null;
   component_id: number;
   component: string; // nome do tipo: 'text', 'container', ...
+  template?: string | null;
   order_index: number;
   config: Record<string, unknown>;
 }
@@ -24,6 +25,21 @@ export interface ComponentType {
   id: number;
   name: string;
   description: string | null;
+  template?: string | null;
+  schema?: {
+    label?: string;
+    fields?: {
+      key: string;
+      label: string;
+      type: 'text' | 'textarea' | 'number' | 'color' | 'select';
+      options?: { value: string; label: string }[];
+      min?: number;
+      max?: number;
+      step?: number;
+      hint?: string;
+    }[];
+    defaults?: Record<string, unknown>;
+  } | null;
 }
 
 export interface ExportedFile {

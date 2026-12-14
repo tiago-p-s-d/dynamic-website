@@ -68,3 +68,24 @@ test('pageFolder and generateSite organize routes into folders', () => {
     ['index.html', 'styles.css', 'script.js', 'sobre/index.html', 'sobre/styles.css', 'sobre/script.js'],
   );
 });
+
+test('exporters handle button, image, html, nested container, and dynamic templates', () => {
+  const files = generatePage({
+    title: 'Landing',
+    url: '/landing',
+    components: [
+      { id: 1, parent_id: null, component: 'container', order_index: 0, config: { direction: 'row', gap: 16 } },
+      { id: 2, parent_id: 1, component: 'button', order_index: 0, config: { label: 'Entrar', href: '/login' } },
+      { id: 3, parent_id: 1, component: 'image', order_index: 1, config: { src: 'https://example.com/a.png', alt: 'Logo' } },
+      { id: 4, parent_id: null, component: 'html', order_index: 1, config: { html: '<section>Custom</section>' } },
+      { id: 5, parent_id: null, component: 'link', template: '<a href="{{href}}">{{text}}</a>', order_index: 2, config: { href: '/docs', text: 'Docs <v1>' } },
+    ],
+  });
+
+  const html = files[0].content;
+  const css = files[1].content;
+  assert.match(html, /class="b-1"[\s\S]*href="\/login"[\s\S]*Entrar[\s\S]*src="https:\/\/example\.com\/a\.png"/);
+  assert.match(html, /<section>Custom<\/section>/);
+  assert.match(html, /<a href="\/docs">Docs &lt;v1&gt;<\/a>/);
+  assert.match(css, /\.b-1 \{[\s\S]*flex-direction: row;/);
+});
